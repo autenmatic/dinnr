@@ -1,0 +1,2835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dinnr — Baby & Family Meal Planner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #FAF8F5;
+      color: #1F2421;
+      overflow-x: hidden;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 20, 0.55);
+      backdrop-filter: blur(4px);
+      z-index: 50;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    @media (min-width: 640px) {
+      .modal-backdrop {
+        align-items: center;
+        padding: 1rem;
+      }
+    }
+    .modal-backdrop.hidden {
+      display: none !important;
+    }
+    .modal-sheet {
+      background: #FFFFFF;
+      width: 100%;
+      max-width: 34rem;
+      max-height: 92vh;
+      overflow-y: auto;
+      border-top-left-radius: 1.5rem;
+      border-top-right-radius: 1.5rem;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+    @media (min-width: 640px) {
+      .modal-sheet {
+        border-radius: 1.5rem;
+      }
+    }
+  </style>
+</head>
+<body class="pb-28 select-none">
+
+  <!-- Sticky Top App Bar -->
+  <header class="sticky top-0 z-30 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-stone-200/80 px-4 py-3">
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-2xl bg-[#3D6B58] text-white flex items-center justify-center font-extrabold text-lg shadow-sm">
+          D
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold tracking-tight text-stone-900 leading-none">Dinnr</h1>
+          <p class="text-[11px] font-medium text-stone-500 mt-0.5">Family Meals &amp; Baby Care</p>
+        </div>
+      </div>
+
+      <button onclick="openModal('syncModal')" id="syncStatusPill" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-stone-200 shadow-xs text-xs font-semibold text-stone-700 active:scale-95 transition">
+        <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+        <span id="syncLabel">Local Mode</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-lg mx-auto px-4 pt-4">
+
+    <!-- ==================== TAB 1: THIS WEEK ==================== -->
+    <section id="tab-week" class="space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xl font-extrabold text-stone-900">This Week's Dinners</h2>
+          <p class="text-xs text-stone-500">Tap the nights you want to cook below</p>
+        </div>
+        <button onclick="shuffleUnlockedWeek()" class="px-3.5 py-2 rounded-xl bg-[#3D6B58] text-white text-xs font-bold shadow-xs active:scale-95 transition flex items-center gap-1.5">
+          <span>↻</span> Shuffle Week
+        </button>
+      </div>
+
+      <!-- Top-of-Week Cook Nights Selector Bar -->
+      <div class="bg-white rounded-2xl p-3 border border-stone-200/80 shadow-xs space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-stone-600">Select Cook Nights</span>
+          <span id="cookNightSummaryBadge" class="text-[11px] font-bold text-[#3D6B58]">4 cook · 3 off</span>
+        </div>
+        <div id="cookDaysPillBar" class="grid grid-cols-7 gap-1.5"></div>
+      </div>
+
+      <!-- 7-Day Meal Cards -->
+      <div id="weekScheduleList" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== TAB 2: DAYCARE PREP ==================== -->
+    <section id="tab-daycare" class="hidden space-y-4">
+      <div>
+        <h2 class="text-xl font-extrabold text-stone-900">Daycare Prep &amp; Jars</h2>
+        <p class="text-xs text-stone-500">Purées, solid finger foods &amp; jar lifecycle</p>
+      </div>
+
+      <!-- Mode Toggles (Purées & Real/Finger Foods) -->
+      <div class="bg-white rounded-2xl p-4 border border-stone-200/80 shadow-xs space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-sm font-bold text-stone-900">Purée Jar Inventory</p>
+            <p class="text-xs text-stone-500">Sunday batch prep &amp; 15-jar tracker</p>
+          </div>
+          <button onclick="toggleDaycareMode('pureesEnabled')" id="togglePureesBtn" class="w-12 h-7 rounded-full transition-colors p-1 bg-[#3D6B58]">
+            <div id="togglePureesKnob" class="w-5 h-5 rounded-full bg-white shadow transform translate-x-5 transition-transform"></div>
+          </button>
+        </div>
+        <div class="border-t border-stone-100 pt-3 flex items-center justify-between">
+          <div>
+            <p class="text-sm font-bold text-stone-900">Finger Foods &amp; Solid Lunches</p>
+            <p class="text-xs text-stone-500">Keep both on during transition phase</p>
+          </div>
+          <button onclick="toggleDaycareMode('solidsEnabled')" id="toggleSolidsBtn" class="w-12 h-7 rounded-full transition-colors p-1 bg-stone-300">
+            <div id="toggleSolidsKnob" class="w-5 h-5 rounded-full bg-white shadow transform translate-x-0 transition-transform"></div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Purée Jar Section -->
+      <div id="daycarePureeSection" class="space-y-4">
+        <!-- Jar Lifecycle Summary -->
+        <div class="bg-white rounded-2xl p-4 border border-stone-200/80 shadow-xs space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold text-stone-900">4 oz Jar Inventory (Total: <span id="jarTotalCount">15</span>)</h3>
+            <div class="flex items-center gap-1">
+              <button onclick="adjustTotalJars(-1)" class="w-7 h-7 rounded-lg bg-stone-100 text-stone-700 font-bold text-sm">−</button>
+              <button onclick="adjustTotalJars(1)" class="w-7 h-7 rounded-lg bg-stone-100 text-stone-700 font-bold text-sm">+</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-4 gap-2 text-center">
+            <div class="bg-emerald-50 border border-emerald-200/70 rounded-xl p-2">
+              <p id="cleanJarsStat" class="text-lg font-extrabold text-emerald-800">0</p>
+              <p class="text-[10px] font-bold text-emerald-700 uppercase">Clean Left</p>
+            </div>
+            <div class="bg-sky-50 border border-sky-200/70 rounded-xl p-2">
+              <p id="stashJarsStat" class="text-lg font-extrabold text-sky-800">0</p>
+              <p class="text-[10px] font-bold text-sky-700 uppercase">In Stash</p>
+            </div>
+            <div class="bg-amber-50 border border-amber-200/70 rounded-xl p-2">
+              <p id="bagJarsStat" class="text-lg font-extrabold text-amber-800">0</p>
+              <p class="text-[10px] font-bold text-amber-700 uppercase">Daycare</p>
+            </div>
+            <div class="bg-rose-50 border border-rose-200/70 rounded-xl p-2">
+              <p id="dirtyJarsStat" class="text-lg font-extrabold text-rose-800">0</p>
+              <p class="text-[10px] font-bold text-rose-700 uppercase">Dirty</p>
+            </div>
+          </div>
+
+          <!-- Dirty Jar Controls -->
+          <div class="flex items-center justify-between bg-rose-50/60 border border-rose-100 rounded-xl px-3 py-2">
+            <span class="text-xs font-bold text-rose-900">Dirty Jars: <span id="dirtyInlineCount">0</span></span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="adjustDirtyJars(-1)" class="w-7 h-7 rounded-lg bg-white border border-rose-200 text-rose-800 font-bold text-xs">−</button>
+              <button type="button" onclick="adjustDirtyJars(1)" class="w-7 h-7 rounded-lg bg-white border border-rose-200 text-rose-800 font-bold text-xs">+</button>
+              <button type="button" onclick="washAllDirtyJars()" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold">
+                Wash All
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- In Daycare Card -->
+        <div class="bg-amber-50/70 rounded-2xl p-4 border border-amber-200/80 shadow-xs space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-extrabold text-amber-950">🎒 Currently At Daycare</h3>
+              <p class="text-[11px] text-amber-800">Mark eaten at end of day → moves to Dirty</p>
+            </div>
+            <span id="bagHeaderBadge" class="px-2.5 py-1 rounded-full bg-amber-200/80 text-amber-950 text-xs font-extrabold">0 jars</span>
+          </div>
+          <div id="daycareBagList" class="space-y-2"></div>
+        </div>
+
+        <!-- Combined Freezer & Fridge Stash Card -->
+        <div class="bg-white rounded-2xl p-4 border border-stone-200/80 shadow-xs space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-extrabold text-stone-900">❄️🧊 Freezer &amp; Fridge Stash</h3>
+              <p class="text-[11px] text-stone-500">Edit titles/counts, delete items, or send to Daycare</p>
+            </div>
+            <button type="button" onclick="toggleInlineStashForm()" class="px-2.5 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-xs font-bold">
+              + Add Flavor
+            </button>
+          </div>
+
+          <!-- Inline Add Flavor Form -->
+          <form id="inlineStashForm" onsubmit="submitInlineStashItem(event)" class="hidden bg-sky-50/70 border border-sky-200 rounded-xl p-2.5 space-y-2">
+            <div class="grid grid-cols-12 gap-2">
+              <input type="text" id="inlineStashName" placeholder="Flavor (e.g., Pear & Peas)" required class="col-span-8 px-2.5 py-1.5 rounded-lg bg-white border border-sky-200 text-xs font-semibold" />
+              <input type="number" id="inlineStashQty" value="3" min="1" max="30" required class="col-span-4 px-2 py-1.5 rounded-lg bg-white border border-sky-200 text-xs font-bold text-center" />
+            </div>
+            <div class="flex justify-end gap-1.5">
+              <button type="button" onclick="toggleInlineStashForm(false)" class="px-2.5 py-1 rounded-lg bg-white border border-stone-200 text-stone-600 text-[11px] font-bold">Cancel</button>
+              <button type="submit" class="px-3 py-1 rounded-lg bg-sky-700 text-white text-[11px] font-bold">Save to Stash</button>
+            </div>
+          </form>
+
+          <div id="combinedStashList" class="space-y-2"></div>
+        </div>
+
+        <!-- Sunday Batch Prep -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-extrabold text-stone-900">Sunday Purée Batch Prep</h3>
+              <p class="text-[11px] text-stone-500">Marking prepped adds jars straight to your Stash</p>
+            </div>
+            <button onclick="openModal('pureeModal')" class="px-3 py-1.5 rounded-xl bg-[#3D6B58] text-white text-xs font-bold">
+              + Custom Batch
+            </button>
+          </div>
+          <div id="pureeBatchList" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- Real / Finger Food Section -->
+      <div id="daycareSolidsSection" class="hidden space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-extrabold text-stone-900">🍱 Finger Foods &amp; Solid Lunches</h3>
+            <p class="text-xs text-stone-500">Portions feed Groceries &amp; Weekly Nutrition</p>
+          </div>
+        </div>
+        <div id="solidMealsList" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: GROCERIES ==================== -->
+    <section id="tab-groceries" class="hidden space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xl font-extrabold text-stone-900">Grocery List</h2>
+          <p class="text-xs text-stone-500">Auto-built from This Week + Daycare Prep</p>
+        </div>
+        <button onclick="clearCheckedGroceries()" class="px-3 py-1.5 rounded-xl bg-white border border-stone-200 text-xs font-bold text-stone-700">
+          Clear Checked
+        </button>
+      </div>
+
+      <!-- Quick Manual Grocery Add -->
+      <form onsubmit="addManualGrocery(event)" class="flex gap-2">
+        <input id="manualGroceryInput" type="text" placeholder="Add extra item (e.g., Diapers, Bananas)..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-stone-200 text-sm focus:outline-none focus:border-[#3D6B58]" />
+        <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#3D6B58] text-white text-sm font-bold shadow-xs">
+          Add
+        </button>
+      </form>
+
+      <div id="groceryListContainer" class="space-y-4"></div>
+    </section>
+
+    <!-- ==================== TAB 4: RECIPES ==================== -->
+    <section id="tab-recipes" class="hidden space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xl font-extrabold text-stone-900">Family Recipes</h2>
+          <p class="text-xs text-stone-500">Mains, sides &amp; Apple Notes importer</p>
+        </div>
+        <button onclick="openRecipeModal()" class="px-3.5 py-2 rounded-xl bg-[#3D6B58] text-white text-xs font-bold shadow-xs active:scale-95 transition">
+          + Add or Paste Recipe
+        </button>
+      </div>
+
+      <!-- Filter Pills -->
+      <div class="flex gap-2 overflow-x-auto no-scrollbar">
+        <button onclick="setRecipeFilter('all')" id="filter-all" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-stone-900 text-white">All</button>
+        <button onclick="setRecipeFilter('main')" id="filter-main" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-white border border-stone-200 text-stone-700">Main Dishes</button>
+        <button onclick="setRecipeFilter('side')" id="filter-side" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-white border border-stone-200 text-stone-700">Sides &amp; Dips</button>
+      </div>
+
+      <div id="recipesListContainer" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== TAB 5: BABY HUB ==================== -->
+    <section id="tab-baby" class="hidden space-y-4">
+      <div>
+        <h2 class="text-xl font-extrabold text-stone-900">Baby Nutrition &amp; Care</h2>
+        <p class="text-xs text-stone-500">Weekly balance, bottles, meds &amp; temperature</p>
+      </div>
+
+      <!-- Weekly Nutrition Balance Dashboard -->
+      <div class="bg-white rounded-2xl p-4 border border-stone-200/80 shadow-xs space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-extrabold text-stone-900">📊 Weekly Nutrition Balance</h3>
+            <p class="text-[11px] text-stone-500">Auto-estimated from meals + quick adjustments</p>
+          </div>
+          <button onclick="resetWeeklyBonusNutrition()" class="text-[11px] font-bold text-stone-400 hover:text-stone-700">Reset Bonus</button>
+        </div>
+        <div id="nutritionBarsContainer" class="space-y-3"></div>
+      </div>
+
+      <!-- Bottle / Formula Tracker -->
+      <div class="bg-white rounded-2xl p-4 border border-stone-200/80 shadow-xs space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-extrabold text-stone-900">🍼 Today's Bottles &amp; Formula</h3>
+            <p class="text-[11px] text-stone-500">Tap any logged time to adjust</p>
+          </div>
+          <span id="bottleTotalBadge" class="px-3 py-1 rounded-full bg-sky-100 text-sky-900 text-xs font-extrabold">0 oz today</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="time" id="bottleTimeInput" class="px-2.5 py-1.5 rounded-xl bg-stone-50 border border-stone-200 text-xs font-bold text-stone-800" />
+          <button onclick="logBottle(4)" class="px-3 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-bold active:scale-95">+4 oz</button>
+          <button onclick="logBottle(6)" class="px-3 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-bold active:scale-95">+6 oz</button>
+          <button onclick="logBottle(8)" class="px-3 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-bold active:scale-95">+8 oz</button>
+        </div>
+
+        <form onsubmit="logCustomBottle(event)" class="flex gap-2">
+          <input type="number" step="0.5" min="0.5" max="20" id="customBottleOz" placeholder="Custom oz (e.g., 5.5)" class="flex-1 px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs font-semibold" />
+          <button type="submit" class="px-3.5 py-2 rounded-xl bg-stone-800 text-white text-xs font-bold">Log Oz</button>
+        </form>
+
+        <div id="bottleLogList" class="space-y-1.5 max-h-44 overflow-y-auto"></div>
+      </div>
+
+      <!-- Temperature Logger -->
+      <div class="bg-white rounded-2xl p-4 border border-stone-200/80 shadow-xs space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-stone-900">🌡️ Temperature Log</h3>
+            <p class="text-[11px] text-stone-500">Track readings &amp; elapsed time</p>
+          </div>
+          <span id="latestTempBadge" class="px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 text-xs font-bold">No readings</span>
+        </div>
+
+        <form onsubmit="logTemperature(event)" class="grid grid-cols-12 gap-2">
+          <input type="number" step="0.1" min="94" max="108" id="tempValueInput" placeholder="98.6 °F" required class="col-span-5 px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs font-bold" />
+          <input type="time" id="tempTimeInput" required class="col-span-4 px-2.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs font-bold" />
+          <button type="submit" class="col-span-3 rounded-xl bg-amber-600 text-white text-xs font-bold">Log</button>
+        </form>
+
+        <div id="tempLogList" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
+      </div>
+
+      <!-- Medication Log with Live Timer -->
+      <div class="bg-white rounded-2xl p-4 border border-stone-200/80 shadow-xs space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-stone-900">💊 Medications &amp; Last Given</h3>
+            <p class="text-[11px] text-stone-500">Live timer prevents double-dosing</p>
+          </div>
+          <span id="lastMedTimerBadge" class="px-2.5 py-1 rounded-full bg-purple-100 text-purple-900 text-xs font-extrabold">None logged</span>
+        </div>
+
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="fillMedPreset('Infant Tylenol', '2.5 mL')" class="px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-200 text-purple-900 text-[11px] font-bold">Tylenol 2.5mL</button>
+          <button type="button" onclick="fillMedPreset('Infant Motrin', '1.25 mL')" class="px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-200 text-purple-900 text-[11px] font-bold">Motrin 1.25mL</button>
+          <button type="button" onclick="fillMedPreset('Vitamin D Drops', '1 drop (400 IU)')" class="px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-200 text-purple-900 text-[11px] font-bold">Vitamin D</button>
+        </div>
+
+        <form onsubmit="logMedication(event)" class="grid grid-cols-12 gap-2">
+          <input type="text" id="medNameInput" placeholder="Medicine name" required class="col-span-5 px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs font-semibold" />
+          <input type="text" id="medDoseInput" placeholder="Dose (2.5mL)" required class="col-span-4 px-2.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs font-semibold" />
+          <input type="time" id="medTimeInput" required class="col-span-3 px-2 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs font-bold" />
+          <button type="submit" class="col-span-12 py-2 rounded-xl bg-purple-700 text-white text-xs font-bold">Log Medication Dose</button>
+        </form>
+
+        <div id="medLogList" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+      </div>
+
+      <!-- Baby Allergens & Foods to Avoid -->
+      <div class="bg-white rounded-2xl p-4 border border-stone-200/80 shadow-xs space-y-2.5">
+        <h3 class="text-sm font-extrabold text-stone-900">🚫 Foods to Avoid / Watch</h3>
+        <p class="text-[11px] text-stone-500">Used automatically when generating baby recipe tips</p>
+        <div id="avoidTagsList" class="flex flex-wrap gap-1.5"></div>
+        <form onsubmit="addAvoidTag(event)" class="flex gap-2 pt-1">
+          <input type="text" id="avoidTagInput" placeholder="Add food to avoid (e.g., Honey, Whole nuts)..." class="flex-1 px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs" />
+          <button type="submit" class="px-3.5 py-2 rounded-xl bg-stone-800 text-white text-xs font-bold">Add</button>
+        </form>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 5-TAB BOTTOM NAVIGATION BAR ==================== -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-stone-200 px-1 py-2">
+    <div class="max-w-lg mx-auto grid grid-cols-5 gap-1">
+      <button onclick="switchTab('week')" id="nav-week" class="flex flex-col items-center justify-center py-1 rounded-xl text-[#3D6B58] font-bold">
+        <span class="text-lg leading-none">📅</span>
+        <span class="text-[10px] mt-1">This Week</span>
+      </button>
+      <button onclick="switchTab('daycare')" id="nav-daycare" class="flex flex-col items-center justify-center py-1 rounded-xl text-stone-400 font-semibold">
+        <span class="text-lg leading-none">🥣</span>
+        <span class="text-[10px] mt-1">Daycare</span>
+      </button>
+      <button onclick="switchTab('groceries')" id="nav-groceries" class="flex flex-col items-center justify-center py-1 rounded-xl text-stone-400 font-semibold relative">
+        <span class="text-lg leading-none">🛒</span>
+        <span class="text-[10px] mt-1">Groceries</span>
+      </button>
+      <button onclick="switchTab('recipes')" id="nav-recipes" class="flex flex-col items-center justify-center py-1 rounded-xl text-stone-400 font-semibold">
+        <span class="text-lg leading-none">📖</span>
+        <span class="text-[10px] mt-1">Recipes</span>
+      </button>
+      <button onclick="switchTab('baby')" id="nav-baby" class="flex flex-col items-center justify-center py-1 rounded-xl text-stone-400 font-semibold">
+        <span class="text-lg leading-none">👶</span>
+        <span class="text-[10px] mt-1">Baby</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== MODAL 1: ADD / PASTE / EDIT RECIPE ==================== -->
+  <div id="recipeModal" class="modal-backdrop hidden">
+    <div class="modal-sheet p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="recipeModalTitle" class="text-lg font-extrabold text-stone-900">Add Family Recipe</h3>
+        <button onclick="closeModal('recipeModal')" class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 font-bold">✕</button>
+      </div>
+
+      <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3.5 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold text-emerald-950">📋 Quick Paste from Apple Notes</span>
+          <button type="button" onclick="autoFillFromPaste()" class="px-3 py-1 rounded-lg bg-[#3D6B58] text-white text-xs font-bold shadow-xs">
+            Auto-Fill Form
+          </button>
+        </div>
+        <textarea id="pasteRecipeBox" rows="3" placeholder="Paste full recipe from Apple Notes here (including Title, Ingredients & Instructions)..." class="w-full p-2.5 rounded-xl bg-white border border-emerald-200 text-xs focus:outline-none"></textarea>
+      </div>
+
+      <form onsubmit="saveRecipeForm(event)" class="space-y-3">
+        <input type="hidden" id="editRecipeId" />
+
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">Recipe Title</label>
+          <input type="text" id="recTitleInput" required placeholder="e.g., Grandma's Lasagna" class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm font-semibold" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">Dish Type</label>
+            <select id="recDishTypeInput" onchange="toggleLeftoverSelectorVisibility()" class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs font-bold">
+              <option value="main">Main Dish</option>
+              <option value="side">Side / Appetizer</option>
+            </select>
+          </div>
+
+          <div id="servingsNightsWrapper">
+            <label class="block text-xs font-bold text-stone-700 mb-1">Nights for 2 People</label>
+            <select id="recNightsInput" class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs font-bold">
+              <option value="1">One-fer (1 night total)</option>
+              <option value="2" selected>Two-fer (Cook + 1 leftover)</option>
+              <option value="3">Three-fer (Cook + 2 leftovers)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-stone-700">Ingredients (auto-sorted into Grocery aisles)</label>
+            <button type="button" onclick="addIngredientRow()" class="text-xs font-extrabold text-[#3D6B58]">+ Add Row</button>
+          </div>
+          <div id="ingredientRowsContainer" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+        </div>
+
+        <div class="space-y-1">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-stone-700">👶 Baby Modification Tip</label>
+            <button type="button" onclick="regenerateRecipeBabyTip()" class="text-xs font-extrabold text-[#3D6B58]">↻ Auto-Tip</button>
+          </div>
+          <textarea id="recBabyNoteInput" rows="2" placeholder="Ingredient-specific baby prep note..." class="w-full p-2.5 rounded-xl bg-amber-50/50 border border-amber-200 text-xs"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">Instructions / Notes (Optional)</label>
+          <textarea id="recInstructionsInput" rows="2" placeholder="Cooking steps..." class="w-full p-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs"></textarea>
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-[#3D6B58] text-white font-extrabold text-sm shadow-sm">
+          Save Recipe
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: FAMILY SYNC & BACKUP ==================== -->
+  <div id="syncModal" class="modal-backdrop hidden">
+    <div class="modal-sheet p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-stone-900">Family Sync &amp; Cloud Backup</h3>
+        <button onclick="closeModal('syncModal')" class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 font-bold">✕</button>
+      </div>
+
+      <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold text-emerald-950">☁️ Live Two-Phone Sync</span>
+          <span id="modalSyncBadge" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">Offline</span>
+        </div>
+        <p class="text-[11px] text-emerald-900 leading-snug">
+          Connect a free Firebase Realtime Database URL + a shared Family Room Code so you and your wife stay synced live and never lose recipes across updates.
+        </p>
+        <form onsubmit="connectLiveSync(event)" class="space-y-2">
+          <div>
+            <label class="block text-[11px] font-bold text-stone-700 mb-0.5">Firebase Database URL</label>
+            <input type="url" id="syncDbUrlInput" placeholder="https://your-app-default-rtdb.firebaseio.com" required class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 text-xs font-semibold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-stone-700 mb-0.5">Family Room Code (same on both phones)</label>
+            <input type="text" id="syncRoomCodeInput" placeholder="e.g., smith-family-2026" required class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 text-xs font-semibold" />
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#3D6B58] text-white font-extrabold text-xs shadow-xs">
+              Connect &amp; Sync Now
+            </button>
+            <button type="button" id="disconnectSyncBtn" onclick="disconnectLiveSync()" class="hidden px-3 py-2.5 rounded-xl bg-white border border-stone-200 text-stone-700 font-bold text-xs">
+              Disconnect
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="space-y-2.5 pt-1">
+        <button onclick="copyBackupCode()" class="w-full py-2.5 rounded-xl bg-stone-100 text-stone-800 font-bold text-xs">
+          📋 Copy Offline Backup Code
+        </button>
+
+        <div class="border-t border-stone-200 pt-3 space-y-2">
+          <label class="block text-xs font-bold text-stone-700">Restore from Offline Backup Code</label>
+          <textarea id="importBackupTextarea" rows="2" placeholder="Paste backup code here..." class="w-full p-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs"></textarea>
+          <button onclick="importBackupCode()" class="w-full py-2.5 rounded-xl bg-stone-900 text-white font-bold text-xs">
+            Restore Backup
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: CUSTOM DAYCARE PUREE BATCH ==================== -->
+  <div id="pureeModal" class="modal-backdrop hidden">
+    <div class="modal-sheet p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-stone-900">Add Sunday Purée Batch</h3>
+        <button onclick="closeModal('pureeModal')" class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 font-bold">✕</button>
+      </div>
+
+      <form onsubmit="saveCustomPuree(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">Purée Flavor Title</label>
+          <input type="text" id="pureeTitleInput" required placeholder="e.g., Pear, Spinach & Chicken" class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm font-semibold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">Jars to Prep (4 oz each)</label>
+          <input type="number" id="pureeJarsInput" value="5" min="1" max="15" required class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">Ingredients (comma-separated)</label>
+          <input type="text" id="pureeIngredientsInput" required placeholder="e.g., 3 ripe pears, 2 cups spinach, 1 chicken breast" class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-[#3D6B58] text-white font-extrabold text-sm">
+          Add Purée Batch
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toastBanner" class="fixed top-16 inset-x-0 z-50 flex justify-center pointer-events-none opacity-0 transition-opacity duration-200 px-4">
+    <div id="toastText" class="bg-stone-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg"></div>
+  </div>
+
+  <script>
+    // ==================== CONSTANTS & INITIAL SEED DATA ====================
+    const STORAGE_KEY = 'dinnr_family_state_v4';
+    const LEGACY_KEYS = ['dinnr_family_state_v3', 'dinnr_family_state_v2', 'dinnr_family_state_v1', 'dinnr_state'];
+    const SYNC_CONFIG_KEY = 'dinnr_live_sync_cfg_v1';
+    const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const AISLES = ['Produce', 'Meat & Seafood', 'Dairy & Refrigerated', 'Pantry & Canned', 'Bakery & Frozen', 'Baby & Other'];
+
+    const DEFAULT_RECIPES = [
+      {
+        id: 'rec_lasagna',
+        title: "Grandma's Cozy Beef Lasagna",
+        dishType: 'main',
+        nights: 3,
+        ingredients: [
+          { qty: '1 lb', name: 'Ground beef', aisle: 'Meat & Seafood' },
+          { qty: '1 jar', name: 'Low-sodium marinara sauce', aisle: 'Pantry & Canned' },
+          { qty: '15 oz', name: 'Ricotta cheese', aisle: 'Dairy & Refrigerated' },
+          { qty: '2 cups', name: 'Shredded mozzarella', aisle: 'Dairy & Refrigerated' },
+          { qty: '1 box', name: 'Lasagna noodles', aisle: 'Pantry & Canned' },
+          { qty: '2 cups', name: 'Fresh spinach', aisle: 'Produce' }
+        ],
+        babyNote: 'Set aside soft cooked noodles with a spoonful of ricotta, wilted spinach, and low-sodium marinara before baking with salty top cheese.',
+        instructions: 'Brown beef with spinach and marinara. Layer with ricotta, noodles, and mozzarella; bake covered at 375°F for 35 mins.'
+      },
+      {
+        id: 'rec_tacos',
+        title: 'Shredded Chicken & Avocado Tacos',
+        dishType: 'main',
+        nights: 2,
+        ingredients: [
+          { qty: '1.5 lbs', name: 'Chicken breast', aisle: 'Meat & Seafood' },
+          { qty: '2', name: 'Ripe avocados', aisle: 'Produce' },
+          { qty: '1 can', name: 'Black beans', aisle: 'Pantry & Canned' },
+          { qty: '1', name: 'Bell pepper', aisle: 'Produce' },
+          { qty: '1 pack', name: 'Soft tortillas', aisle: 'Bakery & Frozen' }
+        ],
+        babyNote: 'Serve shredded moist chicken, smashed avocado, and rinsed black beans in soft strips before adding taco seasoning.',
+        instructions: 'Simmer chicken until tender and shred. Serve in warm tortillas with smashed avocado, black beans, and sautéed bell peppers.'
+      },
+      {
+        id: 'rec_salmon',
+        title: 'Sheet-Pan Garlic Salmon & Sweet Potatoes',
+        dishType: 'main',
+        nights: 1,
+        ingredients: [
+          { qty: '2 fillets', name: 'Salmon fillets', aisle: 'Meat & Seafood' },
+          { qty: '2', name: 'Sweet potatoes', aisle: 'Produce' },
+          { qty: '1 crown', name: 'Broccoli florets', aisle: 'Produce' },
+          { qty: '2 tbsp', name: 'Olive oil', aisle: 'Pantry & Canned' }
+        ],
+        babyNote: 'Flake boneless salmon into pea-sized pieces alongside roasted sweet potato wedges and soft steamed broccoli florets.',
+        instructions: 'Roast cubed sweet potatoes at 400°F for 15 mins, add salmon and broccoli, and roast 12 more minutes.'
+      },
+      {
+        id: 'rec_chili',
+        title: 'Hearty Turkey & Veggie Chili',
+        dishType: 'main',
+        nights: 3,
+        ingredients: [
+          { qty: '1 lb', name: 'Ground turkey', aisle: 'Meat & Seafood' },
+          { qty: '1 can', name: 'Kidney beans', aisle: 'Pantry & Canned' },
+          { qty: '1 can', name: 'No-salt-added diced tomatoes', aisle: 'Pantry & Canned' },
+          { qty: '1', name: 'Zucchini', aisle: 'Produce' },
+          { qty: '1', name: 'Sweet onion', aisle: 'Produce' }
+        ],
+        babyNote: 'Scoop out a portion of ground turkey, diced zucchini, and smashed kidney beans before adding chili powder or salt.',
+        instructions: 'Sauté turkey, onion, and diced zucchini. Stir in tomatoes, beans, and mild spices; simmer 25 minutes.'
+      },
+      {
+        id: 'rec_garlic_bread',
+        title: 'Cheesy Garlic Brioche Toast',
+        dishType: 'side',
+        nights: 1,
+        ingredients: [
+          { qty: '1 loaf', name: 'Brioche bread', aisle: 'Bakery & Frozen' },
+          { qty: '3 tbsp', name: 'Unsalted butter', aisle: 'Dairy & Refrigerated' },
+          { qty: '1/2 cup', name: 'Shredded mozzarella', aisle: 'Dairy & Refrigerated' }
+        ],
+        babyNote: 'Trim crusts and serve soft inner bread strips lightly brushed with unsalted butter.',
+        instructions: 'Spread garlic butter and mozzarella on slices and broil 2-3 minutes until bubbly.'
+      }
+    ];
+
+    const DEFAULT_PUREE_BATCHES = [
+      {
+        id: 'pur_1',
+        title: 'Sweet Potato, Apple & Cinnamon',
+        jars: 5,
+        prepped: false,
+        ingredients: ['3 sweet potatoes', '2 Gala apples']
+      },
+      {
+        id: 'pur_2',
+        title: 'Peas, Zucchini & Chicken',
+        jars: 5,
+        prepped: false,
+        ingredients: ['2 cups frozen peas', '1 zucchini', '1 chicken breast']
+      },
+      {
+        id: 'pur_3',
+        title: 'Butternut Squash & Lentils',
+        jars: 5,
+        prepped: false,
+        ingredients: ['1 butternut squash', '1/2 cup red lentils']
+      }
+    ];
+
+    const DEFAULT_SOLID_MEALS = [
+      {
+        id: 'sol_1',
+        title: 'Scrambled Egg Strips & Avocado',
+        portions: 0,
+        ingredients: ['4 eggs', '2 ripe avocados']
+      },
+      {
+        id: 'sol_2',
+        title: 'Shredded Chicken & Steamed Broccoli',
+        portions: 0,
+        ingredients: ['1 lb chicken breast', '1 crown broccoli florets']
+      },
+      {
+        id: 'sol_3',
+        title: 'Banana Oat Pancakes & Blueberries',
+        portions: 0,
+        ingredients: ['2 bananas', '1 cup rolled oats', '1 pint blueberries']
+      }
+    ];
+
+    const SMART_SIDE_OPTIONS = [
+      {
+        id: 'smart_canned_green_beans',
+        title: 'Canned green beans (warmed)',
+        effort: 'ultra_simple',
+        tags: ['italian', 'mexican', 'comfort', 'seafood', 'beans', 'veggie', 'green'],
+        avoidKeywords: ['green bean'],
+        ingredients: [{ qty: '1 can', name: 'Canned green beans', aisle: 'Pantry & Canned' }]
+      },
+      {
+        id: 'smart_bagged_caesar',
+        title: 'Bagged Caesar salad',
+        effort: 'ultra_simple',
+        tags: ['italian', 'comfort', 'seafood', 'salad', 'greens'],
+        avoidKeywords: ['caesar', 'romaine'],
+        ingredients: [{ qty: '1 bag', name: 'Bagged Caesar salad kit', aisle: 'Produce' }]
+      },
+      {
+        id: 'smart_bagged_garden_salad',
+        title: 'Bagged garden salad',
+        effort: 'ultra_simple',
+        tags: ['italian', 'mexican', 'comfort', 'seafood', 'asian', 'salad', 'greens'],
+        avoidKeywords: ['salad', 'lettuce', 'spinach', 'arugula'],
+        ingredients: [{ qty: '1 bag', name: 'Bagged garden salad', aisle: 'Produce' }]
+      },
+      {
+        id: 'smart_frozen_peas',
+        title: 'Steamed sweet peas',
+        effort: 'ultra_simple',
+        tags: ['italian', 'comfort', 'seafood', 'asian', 'peas', 'veggie'],
+        avoidKeywords: ['pea'],
+        ingredients: [{ qty: '1 bag', name: 'Frozen sweet peas', aisle: 'Bakery & Frozen' }]
+      },
+      {
+        id: 'smart_garlic_toast',
+        title: 'Quick garlic toast',
+        effort: 'easy',
+        tags: ['italian', 'comfort', 'pasta', 'marinara', 'tomato', 'lasagna', 'bread'],
+        avoidKeywords: ['bread', 'toast', 'garlic bread', 'brioche'],
+        ingredients: [{ qty: '1 loaf', name: 'Garlic bread or Texas toast', aisle: 'Bakery & Frozen' }]
+      },
+      {
+        id: 'smart_chips_salsa',
+        title: 'Tortilla chips & salsa',
+        effort: 'ultra_simple',
+        tags: ['mexican', 'taco', 'chili', 'bean', 'avocado', 'chips'],
+        avoidKeywords: ['tortilla chip', 'salsa'],
+        ingredients: [
+          { qty: '1 bag', name: 'Tortilla chips', aisle: 'Bakery & Frozen' },
+          { qty: '1 jar', name: 'Salsa', aisle: 'Pantry & Canned' }
+        ]
+      },
+      {
+        id: 'smart_cilantro_rice',
+        title: 'Cilantro lime rice',
+        effort: 'easy',
+        tags: ['mexican', 'taco', 'chili', 'seafood', 'rice'],
+        avoidKeywords: ['rice'],
+        ingredients: [
+          { qty: '1 bag', name: 'Instant or jasmine rice', aisle: 'Pantry & Canned' },
+          { qty: '1 bunch', name: 'Fresh cilantro & lime', aisle: 'Produce' }
+        ]
+      },
+      {
+        id: 'smart_steamed_rice',
+        title: 'Steamed jasmine rice',
+        effort: 'easy',
+        tags: ['asian', 'seafood', 'comfort', 'rice', 'soy', 'ginger'],
+        avoidKeywords: ['rice'],
+        ingredients: [{ qty: '1 bag', name: 'Jasmine rice', aisle: 'Pantry & Canned' }]
+      },
+      {
+        id: 'smart_roasted_broccoli',
+        title: 'Roasted broccoli',
+        effort: 'easy',
+        tags: ['seafood', 'comfort', 'italian', 'asian', 'broccoli'],
+        avoidKeywords: ['broccoli'],
+        ingredients: [{ qty: '1 crown', name: 'Broccoli florets', aisle: 'Produce' }]
+      },
+      {
+        id: 'smart_applesauce_cups',
+        title: 'Applesauce or sliced fruit',
+        effort: 'ultra_simple',
+        tags: ['comfort', 'mexican', 'kid', 'easy', 'fruit'],
+        avoidKeywords: ['apple'],
+        ingredients: [{ qty: '1 pack', name: 'Applesauce or fresh fruit', aisle: 'Produce' }]
+      }
+    ];
+
+    // ==================== STATE PERSISTENCE & LIVE SYNC ====================
+    let appState = loadState();
+    let currentRecipeFilter = 'all';
+    let syncConfig = loadSyncConfig();
+    let syncPollTimer = null;
+    let isPushingSync = false;
+    let lastSyncedHash = '';
+    let editingStashId = null;
+
+    function loadSyncConfig() {
+      try {
+        return JSON.parse(localStorage.getItem(SYNC_CONFIG_KEY) || 'null');
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function normalizeLoadedState(parsed) {
+      const def = buildDefaultState();
+      const mergedRecipes = Array.isArray(parsed.recipes) && parsed.recipes.length
+        ? parsed.recipes.map(r => ({
+            ...r,
+            dishType: r.dishType || 'main',
+            nights: r.nights || 2
+          }))
+        : def.recipes;
+
+      const mergedSchedule = { ...def.schedule };
+      if (parsed.schedule) {
+        DAYS.forEach(d => {
+          if (parsed.schedule[d]) {
+            mergedSchedule[d] = { ...parsed.schedule[d] };
+            if (!mergedSchedule[d].role) {
+              mergedSchedule[d].role = mergedSchedule[d].isLeftover ? 'leftover' : 'cook';
+            }
+            if (typeof mergedSchedule[d].customSide !== 'string') {
+              mergedSchedule[d].customSide = '';
+            }
+          }
+        });
+      }
+
+      const normalizedStash = Array.isArray(parsed.daycare?.stashItems)
+        ? parsed.daycare.stashItems.map((item, idx) => ({
+            id: item.id || `stash_item_${idx}_${Date.now()}`,
+            flavor: item.flavor || item.title || 'Purée Jar',
+            jars: Math.max(0, Number(item.jars ?? item.count ?? 0)),
+            location: item.location === 'Fridge' ? 'Fridge' : 'Freezer'
+          }))
+        : def.daycare.stashItems;
+
+      const normalizedBag = Array.isArray(parsed.daycare?.daycareBag)
+        ? parsed.daycare.daycareBag.map((item, idx) => ({
+            id: item.id || `bag_item_${idx}_${Date.now()}`,
+            flavor: item.flavor || item.title || 'Purée Jar',
+            jars: Math.max(0, Number(item.jars ?? item.count ?? 0))
+          }))
+        : def.daycare.daycareBag;
+
+      return {
+        ...def,
+        ...parsed,
+        recipes: mergedRecipes,
+        schedule: mergedSchedule,
+        daycare: {
+          ...def.daycare,
+          ...(parsed.daycare || {}),
+          stashItems: normalizedStash,
+          daycareBag: normalizedBag
+        },
+        groceries: { ...def.groceries, ...(parsed.groceries || {}) },
+        baby: { ...def.baby, ...(parsed.baby || {}) }
+      };
+    }
+
+    function loadState() {
+      try {
+        let raw = localStorage.getItem(STORAGE_KEY);
+
+        if (!raw) {
+          for (const oldKey of LEGACY_KEYS) {
+            const candidate = localStorage.getItem(oldKey);
+            if (candidate) {
+              raw = candidate;
+              break;
+            }
+          }
+          if (!raw) {
+            for (let i = 0; i < localStorage.length; i++) {
+              const k = localStorage.key(i);
+              if (k && k.startsWith('dinnr') && k !== SYNC_CONFIG_KEY) {
+                raw = localStorage.getItem(k);
+                if (raw) break;
+              }
+            }
+          }
+        } else {
+          const currentParsed = JSON.parse(raw);
+          const hasOnlyDefaults = (currentParsed.recipes || []).every(r => r.id.startsWith('rec_'));
+          if (hasOnlyDefaults) {
+            for (const oldKey of LEGACY_KEYS) {
+              const oldRaw = localStorage.getItem(oldKey);
+              if (oldRaw) {
+                const oldParsed = JSON.parse(oldRaw);
+                if (Array.isArray(oldParsed.recipes) && oldParsed.recipes.length > 0) {
+                  raw = oldRaw;
+                  break;
+                }
+              }
+            }
+          }
+        }
+
+        if (!raw) return buildDefaultState();
+        const normalized = normalizeLoadedState(JSON.parse(raw));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+        return normalized;
+      } catch (e) {
+        return buildDefaultState();
+      }
+    }
+
+    function getSyncEndpoint() {
+      if (!syncConfig?.dbUrl || !syncConfig?.roomCode) return null;
+      const cleanUrl = syncConfig.dbUrl.replace(/\/+$/, '');
+      const cleanRoom = syncConfig.roomCode.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+      return `${cleanUrl}/dinnr_rooms/${cleanRoom}.json`;
+    }
+
+    function updateSyncStatusUI(statusText, isConnected) {
+      const dot = document.getElementById('syncDot');
+      const label = document.getElementById('syncLabel');
+      const badge = document.getElementById('modalSyncBadge');
+      const disconnectBtn = document.getElementById('disconnectSyncBtn');
+
+      if (dot) {
+        dot.className = `w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-500' : 'bg-amber-500'}`;
+      }
+      if (label) {
+        label.textContent = statusText;
+      }
+      if (badge) {
+        badge.textContent = isConnected ? `Synced: ${syncConfig.roomCode}` : 'Offline';
+        badge.className = `px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isConnected ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'}`;
+      }
+      if (disconnectBtn) {
+        disconnectBtn.classList.toggle('hidden', !isConnected);
+      }
+    }
+
+    async function pushStateToCloud() {
+      const endpoint = getSyncEndpoint();
+      if (!endpoint || isPushingSync) return;
+      try {
+        isPushingSync = true;
+        const payload = {
+          updatedAt: Date.now(),
+          state: appState
+        };
+        const serialized = JSON.stringify(appState);
+        lastSyncedHash = serialized;
+        const res = await fetch(endpoint, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          updateSyncStatusUI('Family Synced', true);
+        }
+      } catch (e) {
+        updateSyncStatusUI('Sync Retrying...', false);
+      } finally {
+        isPushingSync = false;
+      }
+    }
+
+    async function pullStateFromCloud(isInitialConnect = false) {
+      const endpoint = getSyncEndpoint();
+      if (!endpoint || isPushingSync || isUserInteractingWithInput()) return;
+      try {
+        const res = await fetch(endpoint);
+        if (!res.ok) {
+          updateSyncStatusUI('Sync Error', false);
+          return;
+        }
+        const remote = await res.json();
+        if (remote && remote.state) {
+          const normalizedRemote = normalizeLoadedState(remote.state);
+          const remoteSerialized = JSON.stringify(normalizedRemote);
+          const localSerialized = JSON.stringify(appState);
+
+          if (remoteSerialized !== localSerialized && remoteSerialized !== lastSyncedHash) {
+            appState = normalizedRemote;
+            localStorage.setItem(STORAGE_KEY, remoteSerialized);
+            lastSyncedHash = remoteSerialized;
+            renderAll();
+            if (!isInitialConnect) {
+              showToast('Synced latest updates from family');
+            }
+          } else {
+            lastSyncedHash = localSerialized;
+          }
+          updateSyncStatusUI('Family Synced', true);
+        } else if (isInitialConnect) {
+          await pushStateToCloud();
+        }
+      } catch (e) {
+        updateSyncStatusUI('Sync Retrying...', false);
+      }
+    }
+
+    function startLiveSyncLoop() {
+      if (syncPollTimer) clearInterval(syncPollTimer);
+      const endpoint = getSyncEndpoint();
+      if (!endpoint) {
+        updateSyncStatusUI('Local Mode', false);
+        return;
+      }
+      updateSyncStatusUI('Family Synced', true);
+      pullStateFromCloud(true);
+      syncPollTimer = setInterval(() => {
+        if (!isUserInteractingWithInput()) {
+          pullStateFromCloud(false);
+        }
+      }, 4000);
+    }
+
+    async function connectLiveSync(e) {
+      e.preventDefault();
+      const dbUrl = document.getElementById('syncDbUrlInput').value.trim();
+      const roomCode = document.getElementById('syncRoomCodeInput').value.trim();
+      if (!dbUrl || !roomCode) return;
+
+      syncConfig = { dbUrl, roomCode };
+      localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig));
+      updateSyncStatusUI('Connecting...', false);
+      await pullStateFromCloud(true);
+      startLiveSyncLoop();
+      showToast(`Connected to room "${roomCode}"`);
+    }
+
+    function disconnectLiveSync() {
+      syncConfig = null;
+      localStorage.removeItem(SYNC_CONFIG_KEY);
+      if (syncPollTimer) clearInterval(syncPollTimer);
+      updateSyncStatusUI('Local Mode', false);
+      showToast('Switched to Local Mode');
+    }
+
+    function isUserInteractingWithSelect() {
+      const active = document.activeElement;
+      return Boolean((active && active.tagName === 'SELECT') || window._sideSelectOpen || editingStashId);
+    }
+
+    function isUserInteractingWithInput() {
+      const active = document.activeElement;
+      return Boolean(
+        (active && (active.tagName === 'SELECT' || active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) ||
+        window._sideSelectOpen ||
+        editingStashId
+      );
+    }
+
+    document.addEventListener('focusout', (e) => {
+      if (e.target && e.target.tagName === 'SELECT' && window._pendingRenderAfterSelect) {
+        window._pendingRenderAfterSelect = false;
+        renderAll();
+      }
+    });
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.error('Failed saving state:', e);
+      }
+      if (!isUserInteractingWithSelect()) {
+        renderAll();
+      } else {
+        window._pendingRenderAfterSelect = true;
+      }
+      pushStateToCloud();
+    }
+
+    function buildDefaultState() {
+      return {
+        recipes: DEFAULT_RECIPES,
+        schedule: {
+          Monday: { role: 'cook', recipeId: 'rec_lasagna', sideId: '', customSide: '', locked: false },
+          Tuesday: { role: 'leftover', recipeId: 'rec_lasagna', sideId: '', customSide: '', locked: false, leftoverFrom: 'Monday' },
+          Wednesday: { role: 'cook', recipeId: 'rec_tacos', sideId: '', customSide: '', locked: false },
+          Thursday: { role: 'cook', recipeId: 'rec_salmon', sideId: '', customSide: '', locked: false },
+          Friday: { role: 'leftover', recipeId: 'rec_tacos', sideId: '', customSide: '', locked: false, leftoverFrom: 'Wednesday' },
+          Saturday: { role: 'cook', recipeId: 'rec_chili', sideId: '', customSide: '', locked: false },
+          Sunday: { role: 'off', recipeId: null, sideId: '', customSide: '', locked: false }
+        },
+        daycare: {
+          pureesEnabled: true,
+          solidsEnabled: false,
+          totalJars: 15,
+          dirtyJars: 0,
+          stashItems: [
+            { id: 'stash_1', flavor: 'Sweet Potato & Apple', jars: 3, location: 'Freezer' },
+            { id: 'stash_2', flavor: 'Peas & Zucchini', jars: 2, location: 'Fridge' }
+          ],
+          daycareBag: [
+            { id: 'bag_1', flavor: 'Sweet Potato & Apple', jars: 2 }
+          ],
+          pureeBatches: DEFAULT_PUREE_BATCHES,
+          solidMeals: DEFAULT_SOLID_MEALS
+        },
+        groceries: {
+          checkedIds: [],
+          manualItems: []
+        },
+        baby: {
+          avoidFoods: ['Honey', 'Whole nuts', 'Added salt'],
+          bonusNutrition: {
+            'Veggies & Greens': 0,
+            'Fruits': 0,
+            'Proteins & Iron': 0,
+            'Grains & Healthy Fats': 0
+          },
+          bottles: [],
+          temps: [],
+          meds: []
+        }
+      };
+    }
+
+    // ==================== NAVIGATION & MODALS ====================
+    function switchTab(tabName) {
+      ['week', 'daycare', 'groceries', 'recipes', 'baby'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+        const navBtn = document.getElementById(`nav-${t}`);
+        if (t === tabName) {
+          navBtn.classList.remove('text-stone-400', 'font-semibold');
+          navBtn.classList.add('text-[#3D6B58]', 'font-bold');
+        } else {
+          navBtn.classList.remove('text-[#3D6B58]', 'font-bold');
+          navBtn.classList.add('text-stone-400', 'font-semibold');
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      renderAll();
+    }
+
+    function openModal(id) {
+      if (id === 'syncModal') {
+        document.getElementById('syncDbUrlInput').value = syncConfig?.dbUrl || '';
+        document.getElementById('syncRoomCodeInput').value = syncConfig?.roomCode || '';
+        updateSyncStatusUI(getSyncEndpoint() ? 'Family Synced' : 'Local Mode', Boolean(getSyncEndpoint()));
+      }
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      const text = document.getElementById('toastText');
+      text.textContent = msg;
+      banner.classList.remove('opacity-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        banner.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    // ==================== SMART SIDE PAIRING ENGINE ====================
+    function getMainRecipes() {
+      return appState.recipes.filter(r => r.dishType === 'main');
+    }
+
+    function getSideRecipes() {
+      return appState.recipes.filter(r => r.dishType === 'side');
+    }
+
+    function analyzeMainDishProfile(mainRecipe) {
+      if (!mainRecipe) {
+        return { flavors: [], ingredientText: '', effortScore: 1, isInvolved: false };
+      }
+      const ingText = (mainRecipe.ingredients || []).map(i => `${i.qty || ''} ${i.name || ''}`).join(' ').toLowerCase();
+      const combined = `${mainRecipe.title || ''} ${ingText} ${mainRecipe.instructions || ''}`.toLowerCase();
+
+      const flavors = new Set();
+      if (/lasagna|marinara|pasta|spaghetti|noodle|parmesan|ricotta|mozzarella|italian/.test(combined)) flavors.add('italian');
+      if (/taco|burrito|enchilada|quesadilla|salsa|cilantro|lime|mexican|black bean|avocado/.test(combined)) flavors.add('mexican');
+      if (/soy|ginger|teriyaki|sesame|stir[\s-]?fry|ramen|lo mein|rice|asian/.test(combined)) flavors.add('asian');
+      if (/salmon|cod|tilapia|shrimp|fish|tuna|lemon|dill|seafood/.test(combined)) flavors.add('seafood');
+      if (/chili|stew|roast|brisket|meatloaf|casserole|gravy|bbq|ribs|pulled pork/.test(combined)) flavors.add('comfort');
+
+      const ingCount = (mainRecipe.ingredients || []).length;
+      const stepsLen = (mainRecipe.instructions || '').trim().length;
+      const nights = Number(mainRecipe.nights || 1);
+      const effortScore = ingCount + (stepsLen > 110 ? 3 : stepsLen > 50 ? 1 : 0) + (nights >= 3 ? 2 : 0);
+
+      return {
+        flavors,
+        ingredientText: ingText,
+        effortScore,
+        isInvolved: effortScore >= 7 || nights >= 3
+      };
+    }
+
+    function getRankedSideOptionsForMain(mainRecipe) {
+      const profile = analyzeMainDishProfile(mainRecipe);
+      const customSideRecipes = getSideRecipes().map(sr => {
+        const srText = `${sr.title} ${(sr.ingredients || []).map(i => i.name).join(' ')}`.toLowerCase();
+        let score = 4;
+        profile.flavors.forEach(fl => {
+          if (srText.includes(fl)) score += 3;
+        });
+        const overlapsMain = (sr.ingredients || []).some(ing => {
+          const clean = (ing.name || '').toLowerCase().trim();
+          return clean.length > 3 && profile.ingredientText.includes(clean);
+        });
+        if (overlapsMain) score -= 5;
+        return {
+          id: `recipe_side:${sr.id}`,
+          sourceType: 'recipe',
+          recipeId: sr.id,
+          title: `${sr.title} (Saved Side)`,
+          score,
+          ingredients: sr.ingredients || []
+        };
+      });
+
+      const rankedSmart = SMART_SIDE_OPTIONS.map(opt => {
+        let score = 2;
+        opt.tags.forEach(tag => {
+          if (profile.flavors.has(tag) || profile.ingredientText.includes(tag) || (mainRecipe?.title || '').toLowerCase().includes(tag)) {
+            score += 4;
+          }
+        });
+
+        const duplicateInMain = (opt.avoidKeywords || []).some(kw => profile.ingredientText.includes(kw));
+        if (duplicateInMain) {
+          score -= 8;
+        }
+
+        if (profile.isInvolved) {
+          if (opt.effort === 'ultra_simple') score += 5;
+          else if (opt.effort === 'easy') score += 1;
+        } else {
+          if (opt.effort === 'easy') score += 3;
+          else if (opt.effort === 'ultra_simple') score += 2;
+        }
+
+        return {
+          id: opt.id,
+          sourceType: 'smart',
+          title: opt.title,
+          score,
+          ingredients: opt.ingredients
+        };
+      });
+
+      return [...customSideRecipes, ...rankedSmart].sort((a, b) => b.score - a.score);
+    }
+
+    function findSideOptionById(sideId) {
+      if (!sideId) return null;
+      if (sideId.startsWith('recipe_side:')) {
+        const recId = sideId.replace('recipe_side:', '');
+        const rec = appState.recipes.find(r => r.id === recId);
+        if (!rec) return null;
+        return {
+          id: sideId,
+          sourceType: 'recipe',
+          title: `${rec.title} (Saved Side)`,
+          ingredients: rec.ingredients || []
+        };
+      }
+      const smart = SMART_SIDE_OPTIONS.find(s => s.id === sideId);
+      if (!smart) return null;
+      return {
+        id: smart.id,
+        sourceType: 'smart',
+        title: smart.title,
+        ingredients: smart.ingredients || []
+      };
+    }
+
+    function selectSideForDay(day, value) {
+      const slot = appState.schedule[day];
+      if (!slot) return;
+      if (value === '__custom__') {
+        slot.sideId = '__custom__';
+        if (!slot.customSide) slot.customSide = '';
+        saveState();
+        return;
+      }
+      slot.sideId = value || '';
+      if (slot.sideId !== '__custom__') {
+        slot.customSide = '';
+      }
+      saveState();
+      if (slot.sideId) {
+        const chosen = findSideOptionById(slot.sideId);
+        if (chosen) showToast(`Added side: ${chosen.title}`);
+      }
+    }
+
+    function updateCustomSideForDay(day, text) {
+      const slot = appState.schedule[day];
+      if (!slot) return;
+      slot.sideId = '__custom__';
+      slot.customSide = text;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {}
+      pushStateToCloud();
+    }
+
+    function suggestSideForDay(day) {
+      const slot = appState.schedule[day];
+      if (!slot) return;
+      const mainRec = getEffectiveMainRecipeForDay(day);
+      const ranked = getRankedSideOptionsForMain(mainRec);
+      const topPool = ranked.slice(0, Math.min(4, ranked.length));
+      if (!topPool.length) return;
+
+      const currentIdx = topPool.findIndex(item => item.id === slot.sideId);
+      const nextOption = topPool[(currentIdx + 1) % topPool.length];
+      slot.sideId = nextOption.id;
+      slot.customSide = '';
+      saveState();
+      showToast(`Paired: ${nextOption.title}`);
+    }
+
+    // ==================== WEEK PLANNER & COOK NIGHTS ====================
+    function getEffectiveMainRecipeForDay(day) {
+      const slot = appState.schedule[day];
+      if (!slot) return null;
+      if (slot.role === 'off') return null;
+      if (slot.role === 'leftover') {
+        const cookDay = findCookSourceForLeftoverDay(day);
+        if (cookDay && appState.schedule[cookDay]?.recipeId) {
+          return appState.recipes.find(r => r.id === appState.schedule[cookDay].recipeId) || null;
+        }
+      }
+      return appState.recipes.find(r => r.id === slot.recipeId) || getMainRecipes()[0] || null;
+    }
+
+    function findCookSourceForLeftoverDay(targetDay) {
+      const idx = DAYS.indexOf(targetDay);
+      for (let i = idx - 1; i >= 0; i--) {
+        const d = DAYS[i];
+        if (appState.schedule[d]?.role === 'cook') return d;
+      }
+      for (let i = DAYS.length - 1; i > idx; i--) {
+        const d = DAYS[i];
+        if (appState.schedule[d]?.role === 'cook') return d;
+      }
+      return DAYS.find(d => appState.schedule[d]?.role === 'cook') || null;
+    }
+
+    function toggleCookDay(day) {
+      const slot = appState.schedule[day];
+      if (!slot) return;
+      const mains = getMainRecipes();
+      if (slot.role === 'cook') {
+        slot.role = 'off';
+        slot.recipeId = null;
+        slot.sideId = '';
+        slot.customSide = '';
+        slot.locked = false;
+      } else {
+        slot.role = 'cook';
+        if (!slot.recipeId && mains.length) {
+          const usedIds = new Set(DAYS.map(d => appState.schedule[d]?.recipeId).filter(Boolean));
+          const unused = mains.find(m => !usedIds.has(m.id));
+          slot.recipeId = (unused || mains[0]).id;
+        }
+      }
+      recalculateLeftoversFromCookNights();
+      saveState();
+    }
+
+    function recalculateLeftoversFromCookNights() {
+      const mains = getMainRecipes();
+      if (!mains.length) return;
+
+      let remainingLeftoverNights = 0;
+      let activeCookRecipe = null;
+      let activeCookDay = null;
+
+      DAYS.forEach(day => {
+        const slot = appState.schedule[day];
+        if (!slot) return;
+
+        if (slot.role === 'cook') {
+          const rec = appState.recipes.find(r => r.id === slot.recipeId) || mains[0];
+          slot.recipeId = rec.id;
+          slot.leftoverFrom = null;
+          activeCookRecipe = rec;
+          activeCookDay = day;
+          remainingLeftoverNights = Math.max(0, Number(rec.nights || 1) - 1);
+        } else {
+          if (remainingLeftoverNights > 0 && activeCookRecipe) {
+            slot.role = 'leftover';
+            slot.recipeId = activeCookRecipe.id;
+            slot.leftoverFrom = activeCookDay;
+            remainingLeftoverNights -= 1;
+          } else {
+            slot.role = 'off';
+            slot.recipeId = null;
+            slot.leftoverFrom = null;
+            slot.sideId = '';
+            slot.customSide = '';
+          }
+        }
+      });
+    }
+
+    function setDayMeal(day, recipeId) {
+      const slot = appState.schedule[day];
+      if (!slot) return;
+      slot.role = 'cook';
+      slot.recipeId = recipeId;
+      recalculateLeftoversFromCookNights();
+      saveState();
+    }
+
+    function toggleLockDay(day) {
+      const slot = appState.schedule[day];
+      if (!slot) return;
+      slot.locked = !slot.locked;
+      saveState();
+    }
+
+    function shuffleUnlockedWeek() {
+      const mains = getMainRecipes();
+      if (!mains.length) {
+        showToast('Add a main dish recipe first!');
+        return;
+      }
+
+      let pool = [...mains].sort(() => Math.random() - 0.5);
+      let poolIdx = 0;
+
+      DAYS.forEach(day => {
+        const slot = appState.schedule[day];
+        if (slot.role === 'cook' && !slot.locked) {
+          if (poolIdx >= pool.length) {
+            pool = [...mains].sort(() => Math.random() - 0.5);
+            poolIdx = 0;
+          }
+          slot.recipeId = pool[poolIdx++].id;
+        }
+      });
+
+      recalculateLeftoversFromCookNights();
+      saveState();
+      showToast('Shuffled unlocked cook nights!');
+    }
+
+    function renderWeekPlanner() {
+      const cookDays = DAYS.filter(d => appState.schedule[d]?.role === 'cook');
+      const offDays = DAYS.filter(d => appState.schedule[d]?.role === 'off');
+      document.getElementById('cookNightSummaryBadge').textContent =
+        `${cookDays.length} cook · ${offDays.length} off`;
+
+      const pillBar = document.getElementById('cookDaysPillBar');
+      pillBar.innerHTML = DAYS.map(day => {
+        const isCook = appState.schedule[day]?.role === 'cook';
+        const shortLabel = day.slice(0, 3);
+        return `
+          <button type="button" onclick="toggleCookDay('${day}')" class="py-2 rounded-xl text-xs font-extrabold transition active:scale-95 border ${
+            isCook
+              ? 'bg-[#3D6B58] text-white border-[#3D6B58] shadow-xs'
+              : 'bg-stone-50 text-stone-500 border-stone-200 hover:bg-stone-100'
+          }">
+            ${shortLabel}
+          </button>
+        `;
+      }).join('');
+
+      const mains = getMainRecipes();
+      const container = document.getElementById('weekScheduleList');
+
+      container.innerHTML = DAYS.map(day => {
+        const slot = appState.schedule[day] || { role: 'off', recipeId: null, sideId: '', customSide: '', locked: false };
+        const isOff = slot.role === 'off';
+        const isLeftover = slot.role === 'leftover';
+        const effectiveRecipe = getEffectiveMainRecipeForDay(day);
+        const rankedSides = getRankedSideOptionsForMain(effectiveRecipe);
+        const selectedSide = slot.sideId || '';
+        const isCustomSide = selectedSide === '__custom__';
+
+        const sideOptionsHtml = rankedSides.map((opt, idx) => {
+          const isTopPick = idx === 0 && opt.score >= 5;
+          const label = isTopPick ? `★ ${opt.title}` : opt.title;
+          return `<option value="${opt.id}" ${selectedSide === opt.id ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+        }).join('');
+
+        const customSideInputHtml = isCustomSide
+          ? `<input type="text" value="${escapeHtml(slot.customSide || '')}" oninput="updateCustomSideForDay('${day}', this.value)" placeholder="Type your side (e.g., Canned corn, Buttered rolls)..." class="w-full px-2.5 py-1.5 rounded-lg bg-emerald-50/50 border border-emerald-200 text-xs font-semibold text-stone-800 focus:outline-none focus:border-[#3D6B58]" />`
+          : '';
+
+        if (isOff) {
+          return `
+            <div class="bg-stone-100/80 rounded-2xl p-3.5 border border-stone-200/70 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-stone-500 w-12">${day.slice(0, 3)}</span>
+                <span class="text-xs font-semibold text-stone-500">No cook / Night off</span>
+              </div>
+              <button type="button" onclick="toggleCookDay('${day}')" class="px-3 py-1.5 rounded-xl bg-white border border-stone-200 text-[11px] font-bold text-[#3D6B58] active:scale-95">
+                + Cook Night
+              </button>
+            </div>
+          `;
+        }
+
+        const optionsHtml = mains.map(m =>
+          `<option value="${m.id}" ${effectiveRecipe && effectiveRecipe.id === m.id ? 'selected' : ''}>${escapeHtml(m.title)}</option>`
+        ).join('');
+
+        const nightsBadge = effectiveRecipe && Number(effectiveRecipe.nights || 1) > 1
+          ? `<span class="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-bold">${effectiveRecipe.nights}-night batch</span>`
+          : '';
+
+        const statusBadge = isLeftover
+          ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">Leftover${slot.leftoverFrom ? ` from ${slot.leftoverFrom.slice(0, 3)}` : ''}</span>`
+          : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">Cook Night</span>`;
+
+        return `
+          <div class="bg-white rounded-2xl p-3.5 border border-stone-200/80 shadow-xs space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-[#3D6B58]">${day}</span>
+                ${statusBadge}
+                ${nightsBadge}
+              </div>
+              ${!isLeftover ? `
+                <button onclick="toggleLockDay('${day}')" class="text-xs px-2 py-1 rounded-lg ${slot.locked ? 'bg-amber-100 text-amber-900 font-bold' : 'bg-stone-100 text-stone-500'}">
+                  ${slot.locked ? '🔒 Locked' : '🔓'}
+                </button>
+              ` : ''}
+            </div>
+
+            ${isLeftover
+              ? `<div class="px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200/70 text-xs font-bold text-stone-800">
+                   ${effectiveRecipe ? escapeHtml(effectiveRecipe.title) : 'Leftovers'}
+                 </div>`
+              : `<select onfocus="window._sideSelectOpen = true" onblur="window._sideSelectOpen = false; if (window._pendingRenderAfterSelect) { window._pendingRenderAfterSelect = false; renderAll(); }" onchange="setDayMeal('${day}', this.value); this.blur();" class="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 text-sm font-bold text-stone-900 focus:outline-none focus:border-[#3D6B58]">
+                   ${optionsHtml}
+                 </select>`
+            }
+
+            ${effectiveRecipe?.babyNote ? `
+              <div class="bg-amber-50/80 border border-amber-200/70 rounded-xl px-3 py-2 flex items-start gap-2">
+                <span class="text-xs leading-tight mt-0.5">👶</span>
+                <p class="text-[11px] text-amber-950 leading-snug"><span class="font-bold">Baby prep:</span> ${escapeHtml(effectiveRecipe.babyNote)}</p>
+              </div>
+            ` : ''}
+
+            <div class="pt-2 border-t border-stone-100 space-y-2">
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-bold text-stone-500 shrink-0">Side:</span>
+                <select onfocus="window._sideSelectOpen = true" onblur="window._sideSelectOpen = false; if (window._pendingRenderAfterSelect) { window._pendingRenderAfterSelect = false; renderAll(); }" onchange="selectSideForDay('${day}', this.value); this.blur();" class="flex-1 min-w-0 bg-stone-50 border border-stone-200 rounded-lg px-2 py-1 text-xs font-semibold text-stone-700">
+                  <option value="">None</option>
+                  ${sideOptionsHtml}
+                  <option value="__custom__" ${isCustomSide ? 'selected' : ''}>✍️ Type custom side...</option>
+                </select>
+                <button type="button" onclick="suggestSideForDay('${day}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[#3D6B58] text-[11px] font-extrabold shrink-0 active:scale-95">
+                  ${selectedSide ? '↻ Side' : '✨ Suggest Side'}
+                </button>
+              </div>
+              ${customSideInputHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== DAYCARE PREP, JARS & STASH ====================
+    function toggleDaycareMode(key) {
+      appState.daycare[key] = !appState.daycare[key];
+      if (!appState.daycare.pureesEnabled && !appState.daycare.solidsEnabled) {
+        appState.daycare.pureesEnabled = true;
+      }
+      saveState();
+    }
+
+    function getStashTotalJars() {
+      return (appState.daycare.stashItems || []).reduce((sum, item) => sum + Number(item.jars || 0), 0);
+    }
+
+    function getDaycareBagTotalJars() {
+      return (appState.daycare.daycareBag || []).reduce((sum, item) => sum + Number(item.jars || 0), 0);
+    }
+
+    function adjustTotalJars(delta) {
+      appState.daycare.totalJars = Math.max(4, Math.min(40, (appState.daycare.totalJars || 15) + delta));
+      saveState();
+    }
+
+    function adjustDirtyJars(delta) {
+      const currentDirty = Number(appState.daycare.dirtyJars || 0);
+      const maxDirty = Math.max(0, Number(appState.daycare.totalJars || 15) - getStashTotalJars() - getDaycareBagTotalJars());
+      appState.daycare.dirtyJars = Math.max(0, Math.min(maxDirty, currentDirty + delta));
+      saveState();
+    }
+
+    function washAllDirtyJars() {
+      appState.daycare.dirtyJars = 0;
+      saveState();
+      showToast('All dirty jars washed & clean!');
+    }
+
+    function toggleInlineStashForm(forceState) {
+      const form = document.getElementById('inlineStashForm');
+      if (!form) return;
+      const shouldShow = typeof forceState === 'boolean' ? forceState : form.classList.contains('hidden');
+      form.classList.toggle('hidden', !shouldShow);
+      if (shouldShow) {
+        document.getElementById('inlineStashName')?.focus();
+      }
+    }
+
+    function submitInlineStashItem(e) {
+      e.preventDefault();
+      const nameInput = document.getElementById('inlineStashName');
+      const qtyInput = document.getElementById('inlineStashQty');
+      const flavor = (nameInput.value || '').trim();
+      const jars = Math.max(1, parseInt(qtyInput.value, 10) || 1);
+      if (!flavor) return;
+
+      const existing = appState.daycare.stashItems.find(s => s.flavor.toLowerCase() === flavor.toLowerCase());
+      if (existing) {
+        existing.jars += jars;
+      } else {
+        appState.daycare.stashItems.push({
+          id: 'stash_' + Date.now(),
+          flavor,
+          jars,
+          location: 'Freezer'
+        });
+      }
+
+      nameInput.value = '';
+      qtyInput.value = '3';
+      toggleInlineStashForm(false);
+      saveState();
+      showToast(`Added ${jars} jar(s) of ${flavor} to Stash`);
+    }
+
+    function startEditStashItem(id) {
+      editingStashId = id;
+      renderDaycare();
+      setTimeout(() => {
+        const el = document.getElementById(`editStashFlavor_${id}`);
+        if (el) el.focus();
+      }, 20);
+    }
+
+    function cancelEditStashItem() {
+      editingStashId = null;
+      renderDaycare();
+    }
+
+    function saveEditStashItem(id) {
+      const item = appState.daycare.stashItems.find(s => s.id === id);
+      if (!item) {
+        editingStashId = null;
+        renderDaycare();
+        return;
+      }
+      const flavorEl = document.getElementById(`editStashFlavor_${id}`);
+      const jarsEl = document.getElementById(`editStashJars_${id}`);
+      const newFlavor = (flavorEl?.value || '').trim();
+      const newJars = Math.max(0, parseInt(jarsEl?.value, 10) || 0);
+
+      if (newFlavor) item.flavor = newFlavor;
+      if (newJars <= 0) {
+        appState.daycare.stashItems = appState.daycare.stashItems.filter(s => s.id !== id);
+        showToast('Removed stash item');
+      } else {
+        item.jars = newJars;
+        showToast('Updated stash item');
+      }
+      editingStashId = null;
+      saveState();
+    }
+
+    function deleteStashItem(id) {
+      appState.daycare.stashItems = appState.daycare.stashItems.filter(s => s.id !== id);
+      if (editingStashId === id) editingStashId = null;
+      saveState();
+      showToast('Deleted stash item');
+    }
+
+    function adjustStashItemJars(id, delta) {
+      const item = appState.daycare.stashItems.find(s => s.id === id);
+      if (!item) return;
+      item.jars += delta;
+      if (item.jars <= 0) {
+        appState.daycare.stashItems = appState.daycare.stashItems.filter(s => s.id !== id);
+      }
+      saveState();
+    }
+
+    function sendStashToDaycare(id) {
+      const item = appState.daycare.stashItems.find(s => s.id === id);
+      if (!item || item.jars <= 0) return;
+
+      item.jars -= 1;
+      if (item.jars <= 0) {
+        appState.daycare.stashItems = appState.daycare.stashItems.filter(s => s.id !== id);
+      }
+
+      const existingBag = appState.daycare.daycareBag.find(b => b.flavor.toLowerCase() === item.flavor.toLowerCase());
+      if (existingBag) {
+        existingBag.jars += 1;
+      } else {
+        appState.daycare.daycareBag.push({
+          id: 'bag_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          flavor: item.flavor,
+          jars: 1
+        });
+      }
+
+      saveState();
+      showToast(`Sent 1 jar of ${item.flavor} to Daycare`);
+    }
+
+    function markDaycareJarEaten(bagId) {
+      const bagItem = appState.daycare.daycareBag.find(b => b.id === bagId);
+      if (!bagItem || bagItem.jars <= 0) return;
+
+      bagItem.jars -= 1;
+      if (bagItem.jars <= 0) {
+        appState.daycare.daycareBag = appState.daycare.daycareBag.filter(b => b.id !== bagId);
+      }
+
+      appState.daycare.dirtyJars = Number(appState.daycare.dirtyJars || 0) + 1;
+      saveState();
+      showToast(`Marked ${bagItem.flavor} eaten → moved to Dirty`);
+    }
+
+    function togglePureeBatchPrepped(batchId) {
+      const batch = appState.daycare.pureeBatches.find(b => b.id === batchId);
+      if (!batch) return;
+      batch.prepped = !batch.prepped;
+
+      const jarDelta = Number(batch.jars || 0);
+      const existingStash = appState.daycare.stashItems.find(s => s.flavor.toLowerCase() === batch.title.toLowerCase());
+
+      if (batch.prepped) {
+        if (existingStash) {
+          existingStash.jars += jarDelta;
+        } else {
+          appState.daycare.stashItems.push({
+            id: 'stash_' + Date.now(),
+            flavor: batch.title,
+            jars: jarDelta,
+            location: 'Freezer'
+          });
+        }
+        showToast(`Prepped ${jarDelta} jars → added to Stash!`);
+      } else {
+        if (existingStash) {
+          existingStash.jars = Math.max(0, existingStash.jars - jarDelta);
+          if (existingStash.jars === 0) {
+            appState.daycare.stashItems = appState.daycare.stashItems.filter(s => s.id !== existingStash.id);
+          }
+        }
+        showToast('Unmarked batch prep');
+      }
+
+      saveState();
+    }
+
+    function saveCustomPuree(e) {
+      e.preventDefault();
+      const title = document.getElementById('pureeTitleInput').value.trim();
+      const jars = parseInt(document.getElementById('pureeJarsInput').value, 10) || 4;
+      const ingredients = document.getElementById('pureeIngredientsInput').value
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      appState.daycare.pureeBatches.push({
+        id: 'pur_' + Date.now(),
+        title,
+        jars,
+        prepped: false,
+        ingredients
+      });
+
+      e.target.reset();
+      closeModal('pureeModal');
+      saveState();
+      showToast('Added purée batch');
+    }
+
+    function adjustSolidPortions(solidId, delta) {
+      const item = appState.daycare.solidMeals.find(s => s.id === solidId);
+      if (!item) return;
+      item.portions = Math.max(0, (item.portions || 0) + delta);
+      saveState();
+    }
+
+    function renderDaycare() {
+      const { pureesEnabled, solidsEnabled, totalJars, dirtyJars, stashItems, daycareBag, pureeBatches, solidMeals } = appState.daycare;
+
+      const pBtn = document.getElementById('togglePureesBtn');
+      const pKnob = document.getElementById('togglePureesKnob');
+      pBtn.className = `w-12 h-7 rounded-full transition-colors p-1 ${pureesEnabled ? 'bg-[#3D6B58]' : 'bg-stone-300'}`;
+      pKnob.className = `w-5 h-5 rounded-full bg-white shadow transform transition-transform ${pureesEnabled ? 'translate-x-5' : 'translate-x-0'}`;
+
+      const sBtn = document.getElementById('toggleSolidsBtn');
+      const sKnob = document.getElementById('toggleSolidsKnob');
+      sBtn.className = `w-12 h-7 rounded-full transition-colors p-1 ${solidsEnabled ? 'bg-[#3D6B58]' : 'bg-stone-300'}`;
+      sKnob.className = `w-5 h-5 rounded-full bg-white shadow transform transition-transform ${solidsEnabled ? 'translate-x-5' : 'translate-x-0'}`;
+
+      document.getElementById('daycarePureeSection').classList.toggle('hidden', !pureesEnabled);
+      document.getElementById('daycareSolidsSection').classList.toggle('hidden', !solidsEnabled);
+
+      const stashCount = getStashTotalJars();
+      const bagCount = getDaycareBagTotalJars();
+      const dirtyCount = Number(dirtyJars || 0);
+      const cleanCount = Math.max(0, Number(totalJars || 15) - stashCount - bagCount - dirtyCount);
+
+      document.getElementById('jarTotalCount').textContent = totalJars;
+      document.getElementById('cleanJarsStat').textContent = cleanCount;
+      document.getElementById('stashJarsStat').textContent = stashCount;
+      document.getElementById('bagJarsStat').textContent = bagCount;
+      document.getElementById('dirtyJarsStat').textContent = dirtyCount;
+      document.getElementById('dirtyInlineCount').textContent = dirtyCount;
+      document.getElementById('bagHeaderBadge').textContent = `${bagCount} ${bagCount === 1 ? 'jar' : 'jars'}`;
+
+      const bagContainer = document.getElementById('daycareBagList');
+      if (!daycareBag.length) {
+        bagContainer.innerHTML = `<p class="text-xs text-amber-800/80 italic py-1">No jars currently at daycare.</p>`;
+      } else {
+        bagContainer.innerHTML = daycareBag.map(b => `
+          <div class="flex items-center justify-between bg-white rounded-xl px-3 py-2 border border-amber-200/80">
+            <div>
+              <p class="text-xs font-extrabold text-stone-900">${escapeHtml(b.flavor)}</p>
+              <p class="text-[11px] font-semibold text-amber-800">${b.jars} jar${b.jars === 1 ? '' : 's'} at daycare</p>
+            </div>
+            <button type="button" onclick="markDaycareJarEaten('${b.id}')" class="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-[11px] font-bold active:scale-95">
+              Mark Eaten
+            </button>
+          </div>
+        `).join('');
+      }
+
+      const stashContainer = document.getElementById('combinedStashList');
+      if (!stashItems.length) {
+        stashContainer.innerHTML = `<p class="text-xs text-stone-400 italic py-1">Stash is empty. Tap "+ Add Flavor" or prep a Sunday batch below.</p>`;
+      } else {
+        stashContainer.innerHTML = stashItems.map(item => {
+          if (editingStashId === item.id) {
+            return `
+              <div class="bg-sky-50/80 rounded-xl p-2.5 border border-sky-300 space-y-2">
+                <div class="grid grid-cols-12 gap-2">
+                  <input id="editStashFlavor_${item.id}" type="text" value="${escapeHtml(item.flavor)}" onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditStashItem('${item.id}');}" class="col-span-8 px-2.5 py-1.5 rounded-lg bg-white border border-sky-200 text-xs font-bold text-stone-900" />
+                  <input id="editStashJars_${item.id}" type="number" min="0" max="50" value="${item.jars}" onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditStashItem('${item.id}');}" class="col-span-4 px-2 py-1.5 rounded-lg bg-white border border-sky-200 text-xs font-extrabold text-center text-stone-900" />
+                </div>
+                <div class="flex items-center justify-end gap-1.5">
+                  <button type="button" onclick="cancelEditStashItem()" class="px-2.5 py-1 rounded-lg bg-white border border-stone-200 text-[11px] font-bold text-stone-600">Cancel</button>
+                  <button type="button" onclick="saveEditStashItem('${item.id}')" class="px-3 py-1 rounded-lg bg-[#3D6B58] text-white text-[11px] font-bold">Save</button>
+                </div>
+              </div>
+            `;
+          }
+
+          return `
+            <div class="flex items-center justify-between gap-2 bg-stone-50 rounded-xl px-3 py-2 border border-stone-200/70">
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-bold text-stone-900 truncate">${escapeHtml(item.flavor)}</p>
+                <p class="text-[11px] text-stone-500 font-semibold">${item.jars} jar${item.jars === 1 ? '' : 's'} ready</p>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="adjustStashItemJars('${item.id}', -1)" class="w-6 h-6 rounded-md bg-white border border-stone-200 text-xs font-bold">−</button>
+                <button type="button" onclick="adjustStashItemJars('${item.id}', 1)" class="w-6 h-6 rounded-md bg-white border border-stone-200 text-xs font-bold">+</button>
+                <button type="button" onclick="sendStashToDaycare('${item.id}')" class="px-2 py-1 rounded-lg bg-sky-600 text-white text-[11px] font-bold active:scale-95">
+                  → Daycare
+                </button>
+                <button type="button" onclick="startEditStashItem('${item.id}')" title="Edit item" class="px-2 py-1 rounded-lg bg-white border border-stone-200 text-[11px] font-bold text-stone-700 hover:bg-stone-100">
+                  Edit
+                </button>
+                <button type="button" onclick="deleteStashItem('${item.id}')" title="Delete item" class="w-6 h-6 rounded-lg bg-white border border-rose-200 text-[11px] font-bold text-rose-600 hover:bg-rose-50">
+                  ✕
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const batchContainer = document.getElementById('pureeBatchList');
+      batchContainer.innerHTML = pureeBatches.map(b => `
+        <div class="bg-white rounded-2xl p-3.5 border ${b.prepped ? 'border-emerald-300 bg-emerald-50/40' : 'border-stone-200/80'} shadow-xs flex items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-extrabold text-stone-900">${escapeHtml(b.title)}</span>
+              <span class="px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 text-[10px] font-bold">${b.jars} jars</span>
+            </div>
+            <p class="text-[11px] text-stone-500">${escapeHtml((b.ingredients || []).join(' · '))}</p>
+          </div>
+          <button onclick="togglePureeBatchPrepped('${b.id}')" class="px-3 py-2 rounded-xl text-xs font-extrabold shrink-0 transition ${
+            b.prepped
+              ? 'bg-emerald-600 text-white'
+              : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+          }">
+            ${b.prepped ? '✓ Prepped' : 'Mark Prepped'}
+          </button>
+        </div>
+      `).join('');
+
+      const solidsContainer = document.getElementById('solidMealsList');
+      solidsContainer.innerHTML = solidMeals.map(s => `
+        <div class="bg-white rounded-2xl p-3.5 border border-stone-200/80 shadow-xs flex items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-extrabold text-stone-900">${escapeHtml(s.title)}</p>
+            <p class="text-[11px] text-stone-500">${escapeHtml((s.ingredients || []).join(' · '))}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="adjustSolidPortions('${s.id}', -1)" class="w-7 h-7 rounded-lg bg-stone-100 font-bold text-sm">−</button>
+            <span class="text-xs font-extrabold w-14 text-center">${s.portions} meal${s.portions === 1 ? '' : 's'}</span>
+            <button onclick="adjustSolidPortions('${s.id}', 1)" class="w-7 h-7 rounded-lg bg-[#3D6B58] text-white font-bold text-sm">+</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ==================== GROCERY LIST ENGINE ====================
+    function guessAisleForIngredient(name) {
+      const n = (name || '').toLowerCase();
+      if (/chicken|beef|pork|turkey|salmon|shrimp|fish|meat|sausage|bacon|steak|lamb/.test(n)) return 'Meat & Seafood';
+      if (/milk|cheese|yogurt|butter|cream|egg|ricotta|mozzarella|cheddar|parmesan/.test(n)) return 'Dairy & Refrigerated';
+      if (/spinach|avocado|broccoli|potato|sweet potato|tomato|onion|garlic|apple|banana|berry|berries|carrot|zucchini|pepper|lettuce|cucumber|pear|squash|cilantro|lime|salad/.test(n)) return 'Produce';
+      if (/bread|tortilla|bun|roll|oat|frozen|waffle|pancake|puff pastry|brioche|toast|chip/.test(n)) return 'Bakery & Frozen';
+      if (/bean|lentil|rice|pasta|noodle|sauce|marinara|can|canned|oil|vinegar|flour|sugar|spice|cinnamon|broth|stock|salsa|green bean/.test(n)) return 'Pantry & Canned';
+      return 'Baby & Other';
+    }
+
+    function buildAggregatedGroceries() {
+      const map = new Map();
+
+      const addItem = (rawName, qty, aisle, sourceLabel) => {
+        const cleanName = (rawName || '').trim();
+        if (!cleanName) return;
+        const resolvedAisle = aisle && AISLES.includes(aisle) ? aisle : guessAisleForIngredient(cleanName);
+        const key = `${resolvedAisle}::${cleanName.toLowerCase()}`;
+        if (!map.has(key)) {
+          map.set(key, {
+            id: 'g_' + btoa(unescape(encodeURIComponent(key))).replace(/[^a-zA-Z0-9]/g, '').slice(0, 14),
+            name: cleanName,
+            aisle: resolvedAisle,
+            qtys: [],
+            sources: new Set(),
+            manual: false
+          });
+        }
+        const entry = map.get(key);
+        if (qty && qty.trim()) entry.qtys.push(qty.trim());
+        if (sourceLabel) entry.sources.add(sourceLabel);
+      };
+
+      DAYS.forEach(day => {
+        const slot = appState.schedule[day];
+        if (slot && slot.role === 'cook' && slot.recipeId) {
+          const rec = appState.recipes.find(r => r.id === slot.recipeId);
+          if (rec) {
+            (rec.ingredients || []).forEach(ing => {
+              addItem(ing.name, ing.qty, ing.aisle, day.slice(0, 3));
+            });
+          }
+        }
+        if (slot && slot.role !== 'off') {
+          if (slot.sideId === '__custom__' && slot.customSide && slot.customSide.trim()) {
+            addItem(slot.customSide.trim(), '1', guessAisleForIngredient(slot.customSide), `${day.slice(0, 3)} Side`);
+          } else if (slot.sideId) {
+            const sideObj = findSideOptionById(slot.sideId);
+            if (sideObj && Array.isArray(sideObj.ingredients)) {
+              sideObj.ingredients.forEach(ing => {
+                addItem(ing.name, ing.qty, ing.aisle, `${day.slice(0, 3)} Side`);
+              });
+            }
+          }
+        }
+      });
+
+      if (appState.daycare.pureesEnabled) {
+        (appState.daycare.pureeBatches || []).forEach(b => {
+          if (!b.prepped) {
+            (b.ingredients || []).forEach(rawIng => {
+              addItem(rawIng, '', guessAisleForIngredient(rawIng), 'Purée Prep');
+            });
+          }
+        });
+      }
+
+      if (appState.daycare.solidsEnabled) {
+        (appState.daycare.solidMeals || []).forEach(s => {
+          if (s.portions > 0) {
+            (s.ingredients || []).forEach(rawIng => {
+              addItem(rawIng, `${s.portions}x`, guessAisleForIngredient(rawIng), 'Finger Food');
+            });
+          }
+        });
+      }
+
+      (appState.groceries.manualItems || []).forEach(m => {
+        map.set(m.id, {
+          id: m.id,
+          name: m.name,
+          aisle: m.aisle || guessAisleForIngredient(m.name),
+          qtys: [],
+          sources: new Set(['Added']),
+          manual: true
+        });
+      });
+
+      return Array.from(map.values());
+    }
+
+    function toggleGroceryChecked(id) {
+      const idx = appState.groceries.checkedIds.indexOf(id);
+      if (idx >= 0) appState.groceries.checkedIds.splice(idx, 1);
+      else appState.groceries.checkedIds.push(id);
+      saveState();
+    }
+
+    function addManualGrocery(e) {
+      e.preventDefault();
+      const input = document.getElementById('manualGroceryInput');
+      const name = input.value.trim();
+      if (!name) return;
+      appState.groceries.manualItems.push({
+        id: 'man_' + Date.now(),
+        name,
+        aisle: guessAisleForIngredient(name)
+      });
+      input.value = '';
+      saveState();
+      showToast('Added to grocery list');
+    }
+
+    function removeManualGrocery(id) {
+      appState.groceries.manualItems = appState.groceries.manualItems.filter(m => m.id !== id);
+      appState.groceries.checkedIds = appState.groceries.checkedIds.filter(cid => cid !== id);
+      saveState();
+    }
+
+    function clearCheckedGroceries() {
+      const checkedSet = new Set(appState.groceries.checkedIds);
+      appState.groceries.manualItems = appState.groceries.manualItems.filter(m => !checkedSet.has(m.id));
+      appState.groceries.checkedIds = [];
+      saveState();
+      showToast('Cleared checked items');
+    }
+
+    function renderGroceries() {
+      const items = buildAggregatedGroceries();
+      const checkedSet = new Set(appState.groceries.checkedIds || []);
+      const container = document.getElementById('groceryListContainer');
+
+      if (!items.length) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl p-6 text-center border border-stone-200/80">
+            <p class="text-sm font-bold text-stone-700">Your grocery list is clear!</p>
+            <p class="text-xs text-stone-500 mt-1">Plan meals on This Week or add items above.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = AISLES.map(aisle => {
+        const aisleItems = items.filter(i => i.aisle === aisle);
+        if (!aisleItems.length) return '';
+
+        return `
+          <div class="bg-white rounded-2xl p-3.5 border border-stone-200/80 shadow-xs space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-stone-600">${aisle}</h3>
+              <span class="text-[11px] font-bold text-stone-400">${aisleItems.length}</span>
+            </div>
+            <div class="divide-y divide-stone-100">
+              ${aisleItems.map(item => {
+                const isChecked = checkedSet.has(item.id);
+                const qtyText = item.qtys.length ? item.qtys.join(' + ') : '';
+                const srcText = Array.from(item.sources).join(', ');
+                return `
+                  <div class="py-2 flex items-center justify-between gap-2">
+                    <button onclick="toggleGroceryChecked('${item.id}')" class="flex items-center gap-2.5 text-left flex-1 min-w-0">
+                      <span class="w-5 h-5 rounded-md flex items-center justify-center text-xs font-extrabold border shrink-0 ${
+                        isChecked ? 'bg-[#3D6B58] border-[#3D6B58] text-white' : 'border-stone-300 bg-white text-transparent'
+                      }">✓</span>
+                      <div class="min-w-0 flex-1">
+                        <p class="text-xs font-bold truncate ${isChecked ? 'line-through text-stone-400' : 'text-stone-900'}">
+                          ${qtyText ? `<span class="text-[#3D6B58] mr-1">${escapeHtml(qtyText)}</span>` : ''}${escapeHtml(item.name)}
+                        </p>
+                        <p class="text-[10px] text-stone-400 truncate">${escapeHtml(srcText)}</p>
+                      </div>
+                    </button>
+                    ${item.manual ? `<button onclick="removeManualGrocery('${item.id}')" class="text-xs text-stone-400 hover:text-rose-600 px-1.5">✕</button>` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== RECIPES & APPLE NOTES IMPORTER ====================
+    function setRecipeFilter(filter) {
+      currentRecipeFilter = filter;
+      ['all', 'main', 'side'].forEach(f => {
+        const btn = document.getElementById(`filter-${f}`);
+        if (f === filter) {
+          btn.className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-stone-900 text-white';
+        } else {
+          btn.className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-white border border-stone-200 text-stone-700';
+        }
+      });
+      renderRecipes();
+    }
+
+    function toggleLeftoverSelectorVisibility() {
+      const dishType = document.getElementById('recDishTypeInput').value;
+      document.getElementById('servingsNightsWrapper').classList.toggle('hidden', dishType === 'side');
+    }
+
+    function openRecipeModal(recipeId = null) {
+      document.getElementById('pasteRecipeBox').value = '';
+      const rowsContainer = document.getElementById('ingredientRowsContainer');
+      rowsContainer.innerHTML = '';
+
+      if (recipeId) {
+        const rec = appState.recipes.find(r => r.id === recipeId);
+        if (!rec) return;
+        document.getElementById('recipeModalTitle').textContent = 'Edit Recipe';
+        document.getElementById('editRecipeId').value = rec.id;
+        document.getElementById('recTitleInput').value = rec.title;
+        document.getElementById('recDishTypeInput').value = rec.dishType || 'main';
+        document.getElementById('recNightsInput').value = rec.nights || 2;
+        document.getElementById('recBabyNoteInput').value = rec.babyNote || '';
+        document.getElementById('recInstructionsInput').value = rec.instructions || '';
+        (rec.ingredients || []).forEach(ing => addIngredientRow(ing.qty, ing.name, ing.aisle));
+      } else {
+        document.getElementById('recipeModalTitle').textContent = 'Add Family Recipe';
+        document.getElementById('editRecipeId').value = '';
+        document.getElementById('recTitleInput').value = '';
+        document.getElementById('recDishTypeInput').value = 'main';
+        document.getElementById('recNightsInput').value = '2';
+        document.getElementById('recBabyNoteInput').value = '';
+        document.getElementById('recInstructionsInput').value = '';
+        addIngredientRow('', '', 'Produce');
+        addIngredientRow('', '', 'Meat & Seafood');
+      }
+
+      toggleLeftoverSelectorVisibility();
+      openModal('recipeModal');
+    }
+
+    function addIngredientRow(qty = '', name = '', aisle = null) {
+      const resolvedAisle = aisle || guessAisleForIngredient(name);
+      const container = document.getElementById('ingredientRowsContainer');
+      const row = document.createElement('div');
+      row.className = 'grid grid-cols-12 gap-1.5 items-center';
+      row.innerHTML = `
+        <input type="text" value="${escapeHtml(qty)}" placeholder="Qty" class="ing-qty col-span-3 px-2 py-2 rounded-lg bg-stone-50 border border-stone-200 text-xs font-semibold" />
+        <input type="text" value="${escapeHtml(name)}" placeholder="Ingredient" oninput="autoDetectRowAisle(this)" class="ing-name col-span-5 px-2.5 py-2 rounded-lg bg-stone-50 border border-stone-200 text-xs" />
+        <select class="ing-aisle col-span-3 px-1.5 py-2 rounded-lg bg-stone-50 border border-stone-200 text-[11px] font-semibold">
+          ${AISLES.map(a => `<option value="${a}" ${a === resolvedAisle ? 'selected' : ''}>${a.split(' ')[0]}</option>`).join('')}
+        </select>
+        <button type="button" onclick="this.parentElement.remove()" class="col-span-1 text-stone-400 hover:text-rose-600 text-xs font-bold text-center">✕</button>
+      `;
+      container.appendChild(row);
+    }
+
+    function autoDetectRowAisle(nameInput) {
+      const row = nameInput.parentElement;
+      const select = row.querySelector('.ing-aisle');
+      if (!select.dataset.userTouched) {
+        select.value = guessAisleForIngredient(nameInput.value);
+      }
+    }
+
+    function generateBabyTipFromIngredients(title, ingredients) {
+      const joined = `${title} ${ingredients.map(i => i.name).join(' ')}`.toLowerCase();
+      const avoidList = (appState.baby.avoidFoods || []).map(f => f.toLowerCase());
+      const tips = [];
+
+      if (/chicken|turkey|beef|pork|salmon|shrimp|fish/.test(joined)) {
+        tips.push('Serve tender, finely shredded or flaked pieces with moisture');
+      }
+      if (/broccoli|carrot|sweet potato|potato|zucchini|pea|squash|green bean/.test(joined)) {
+        tips.push('steam/roast veggies until easily squishable between fingers');
+      }
+      if (/pasta|noodle|rice|tortilla|bread|oat/.test(joined)) {
+        tips.push('offer soft textures or finger-width strips for easy grasping');
+      }
+      if (/bean|lentil/.test(joined)) {
+        tips.push('lightly smash beans so they do not roll or pose a choking risk');
+      }
+      if (/avocado/.test(joined)) {
+        tips.push('cut ripe avocado spears or mash onto toast/spoons');
+      }
+      if (/sauce|marinara|chili|soup|cheese|soy|salt/.test(joined)) {
+        tips.push('set aside a low-sodium portion before adding heavy sauces or salt');
+      }
+      if (avoidList.some(a => a && joined.includes(a))) {
+        tips.push(`watch for ${avoidList.find(a => joined.includes(a))} and keep separate for baby`);
+      }
+
+      if (!tips.length) {
+        return 'Offer soft, age-appropriate pieces and skip added salt or honey.';
+      }
+      const sentence = tips.join('; ');
+      return sentence.charAt(0).toUpperCase() + sentence.slice(1) + '.';
+    }
+
+    function regenerateRecipeBabyTip() {
+      const title = document.getElementById('recTitleInput').value.trim();
+      const rows = Array.from(document.querySelectorAll('#ingredientRowsContainer > div'));
+      const ingredients = rows.map(r => ({
+        qty: r.querySelector('.ing-qty').value.trim(),
+        name: r.querySelector('.ing-name').value.trim(),
+        aisle: r.querySelector('.ing-aisle').value
+      })).filter(i => i.name);
+
+      document.getElementById('recBabyNoteInput').value = generateBabyTipFromIngredients(title, ingredients);
+      showToast('Generated baby prep tip');
+    }
+
+    function autoFillFromPaste() {
+      const raw = document.getElementById('pasteRecipeBox').value.trim();
+      if (!raw) {
+        showToast('Paste recipe text from Apple Notes first');
+        return;
+      }
+
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (!lines.length) return;
+
+      const title = lines[0].replace(/^#+\s*/, '').trim();
+      document.getElementById('recTitleInput').value = title;
+
+      const parsedIngredients = [];
+      const instructionLines = [];
+      let mode = 'unknown';
+
+      const qtyRegex = /^(\d+(?:[./]\d+)?(?:\s*-\s*\d+(?:[./]\d+)?)?\s*(?:cups?|cup|tbsp|tsp|tablespoons?|teaspoons?|oz|ounces?|lbs?|lb|pounds?|cans?|jars?|cloves?|bunches?|heads?|crowns?|slices?|packages?|packs?|bags?)?)\s+(.+)$/i;
+
+      for (let i = 1; i < lines.length; i++) {
+        const line = lines[i];
+        const lower = line.toLowerCase();
+
+        if (/^ingredients?:?$/i.test(line)) {
+          mode = 'ingredients';
+          continue;
+        }
+        if (/^(instructions?|directions?|steps?|method):?$/i.test(line)) {
+          mode = 'instructions';
+          continue;
+        }
+
+        if (mode === 'instructions' || (/^\d+[.)]\s+/.test(line) && line.length > 35)) {
+          instructionLines.push(line.replace(/^\d+[.)]\s*/, ''));
+          continue;
+        }
+
+        const cleanedBullet = line.replace(/^[-*•▪▸]\s*/, '');
+        const match = cleanedBullet.match(qtyRegex);
+        if (match && cleanedBullet.length < 90 && !/[.!?]$/.test(cleanedBullet)) {
+          parsedIngredients.push({
+            qty: match[1].trim(),
+            name: match[2].trim(),
+            aisle: guessAisleForIngredient(match[2])
+          });
+        } else if (cleanedBullet.length < 75 && mode !== 'instructions' && !/^(preheat|bake|simmer|boil|stir|whisk|serve|cook)\b/i.test(lower)) {
+          parsedIngredients.push({
+            qty: '',
+            name: cleanedBullet,
+            aisle: guessAisleForIngredient(cleanedBullet)
+          });
+        } else {
+          instructionLines.push(line);
+        }
+      }
+
+      const rowsContainer = document.getElementById('ingredientRowsContainer');
+      rowsContainer.innerHTML = '';
+      if (parsedIngredients.length) {
+        parsedIngredients.forEach(ing => addIngredientRow(ing.qty, ing.name, ing.aisle));
+      } else {
+        addIngredientRow('', '', 'Produce');
+      }
+
+      const instructionsText = instructionLines.join(' ');
+      document.getElementById('recInstructionsInput').value = instructionsText;
+      document.getElementById('recBabyNoteInput').value = generateBabyTipFromIngredients(title, parsedIngredients);
+
+      showToast(`Auto-filled "${title}" (${parsedIngredients.length} ingredients)`);
+    }
+
+    function saveRecipeForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editRecipeId').value;
+      const title = document.getElementById('recTitleInput').value.trim();
+      const dishType = document.getElementById('recDishTypeInput').value;
+      const nights = dishType === 'side' ? 1 : (parseInt(document.getElementById('recNightsInput').value, 10) || 2);
+      const instructions = document.getElementById('recInstructionsInput').value.trim();
+
+      const rows = Array.from(document.querySelectorAll('#ingredientRowsContainer > div'));
+      const ingredients = rows.map(r => ({
+        qty: r.querySelector('.ing-qty').value.trim(),
+        name: r.querySelector('.ing-name').value.trim(),
+        aisle: r.querySelector('.ing-aisle').value
+      })).filter(i => i.name);
+
+      let babyNote = document.getElementById('recBabyNoteInput').value.trim();
+      if (!babyNote) {
+        babyNote = generateBabyTipFromIngredients(title, ingredients);
+      }
+
+      if (editId) {
+        const idx = appState.recipes.findIndex(r => r.id === editId);
+        if (idx >= 0) {
+          appState.recipes[idx] = {
+            ...appState.recipes[idx],
+            title,
+            dishType,
+            nights,
+            ingredients,
+            babyNote,
+            instructions
+          };
+        }
+      } else {
+        appState.recipes.unshift({
+          id: 'rec_' + Date.now(),
+          title,
+          dishType,
+          nights,
+          ingredients,
+          babyNote,
+          instructions
+        });
+      }
+
+      recalculateLeftoversFromCookNights();
+      closeModal('recipeModal');
+      saveState();
+      showToast(editId ? 'Recipe updated!' : 'Recipe saved!');
+    }
+
+    function deleteRecipe(id) {
+      if (appState.recipes.length <= 1) {
+        showToast('Keep at least one recipe');
+        return;
+      }
+      appState.recipes = appState.recipes.filter(r => r.id !== id);
+      DAYS.forEach(d => {
+        if (appState.schedule[d]?.recipeId === id) {
+          appState.schedule[d].recipeId = getMainRecipes()[0]?.id || null;
+        }
+      });
+      recalculateLeftoversFromCookNights();
+      saveState();
+      showToast('Recipe deleted');
+    }
+
+    function renderRecipes() {
+      const container = document.getElementById('recipesListContainer');
+      const filtered = appState.recipes.filter(r => {
+        if (currentRecipeFilter === 'all') return true;
+        return (r.dishType || 'main') === currentRecipeFilter;
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-xs text-stone-500 border border-stone-200/80">No recipes in this filter yet.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(r => {
+        const isSide = (r.dishType || 'main') === 'side';
+        const batchLabel = isSide ? 'Side' : `${r.nights || 2}-night batch`;
+        return `
+          <div class="bg-white rounded-2xl p-4 border border-stone-200/80 shadow-xs space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isSide ? 'bg-purple-100 text-purple-900' : 'bg-emerald-100 text-emerald-900'}">
+                    ${isSide ? 'Side' : 'Main Dish'}
+                  </span>
+                  <span class="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-bold">${batchLabel}</span>
+                </div>
+                <h3 class="text-sm font-extrabold text-stone-900 mt-1">${escapeHtml(r.title)}</h3>
+              </div>
+              <div class="flex items-center gap-1">
+                <button onclick="openRecipeModal('${r.id}')" class="px-2.5 py-1 rounded-lg bg-stone-100 text-xs font-bold text-stone-700">Edit</button>
+                <button onclick="deleteRecipe('${r.id}')" class="px-2 py-1 rounded-lg bg-rose-50 text-xs font-bold text-rose-600">✕</button>
+              </div>
+            </div>
+
+            <p class="text-xs text-stone-600">
+              <span class="font-bold text-stone-700">Ingredients:</span>
+              ${escapeHtml((r.ingredients || []).map(i => `${i.qty ? i.qty + ' ' : ''}${i.name}`).join(', '))}
+            </p>
+
+            ${r.babyNote ? `
+              <div class="bg-amber-50/80 border border-amber-200/70 rounded-xl px-3 py-2 text-[11px] text-amber-950">
+                <span class="font-bold">👶 Baby tip:</span> ${escapeHtml(r.babyNote)}
+              </div>
+            ` : ''}
+
+            ${r.instructions ? `
+              <p class="text-[11px] text-stone-500 leading-relaxed">${escapeHtml(r.instructions)}</p>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== BABY HUB: NUTRITION, BOTTLES, TEMPS & MEDS ====================
+    function computeWeeklyNutritionScores() {
+      const scores = {
+        'Veggies & Greens': 0,
+        'Fruits': 0,
+        'Proteins & Iron': 0,
+        'Grains & Healthy Fats': 0
+      };
+
+      const addFromText = (txt, weight = 1) => {
+        const t = (txt || '').toLowerCase();
+        if (/spinach|broccoli|carrot|sweet potato|potato|zucchini|pea|squash|pepper|bean|lentil|green|salad|veggie/.test(t)) {
+          scores['Veggies & Greens'] += weight;
+        }
+        if (/apple|banana|berry|berries|pear|peach|mango|fruit|applesauce/.test(t)) {
+          scores['Fruits'] += weight;
+        }
+        if (/chicken|beef|turkey|salmon|fish|egg|bean|lentil|meat|protein/.test(t)) {
+          scores['Proteins & Iron'] += weight;
+        }
+        if (/oat|rice|pasta|noodle|bread|tortilla|avocado|oil|butter|cheese|yogurt/.test(t)) {
+          scores['Grains & Healthy Fats'] += weight;
+        }
+      };
+
+      DAYS.forEach(day => {
+        const rec = getEffectiveMainRecipeForDay(day);
+        if (rec) {
+          addFromText(`${rec.title} ${(rec.ingredients || []).map(i => i.name).join(' ')}`, 1.5);
+        }
+        const slot = appState.schedule[day];
+        if (slot?.sideId === '__custom__' && slot.customSide) {
+          addFromText(slot.customSide, 1);
+        } else if (slot?.sideId) {
+          const sideObj = findSideOptionById(slot.sideId);
+          if (sideObj) addFromText(sideObj.title, 1);
+        }
+      });
+
+      if (appState.daycare.pureesEnabled) {
+        (appState.daycare.stashItems || []).forEach(s => addFromText(s.flavor, Math.min(3, s.jars)));
+        (appState.daycare.pureeBatches || []).filter(b => b.prepped).forEach(b => addFromText(b.title, 2));
+      }
+
+      if (appState.daycare.solidsEnabled) {
+        (appState.daycare.solidMeals || []).forEach(s => {
+          if (s.portions > 0) addFromText(s.title, s.portions * 1.5);
+        });
+      }
+
+      Object.keys(scores).forEach(cat => {
+        scores[cat] = Math.max(0, Math.round(scores[cat] + Number(appState.baby.bonusNutrition?.[cat] || 0)));
+      });
+
+      return scores;
+    }
+
+    function adjustBonusNutrition(category, delta) {
+      if (!appState.baby.bonusNutrition) {
+        appState.baby.bonusNutrition = {};
+      }
+      appState.baby.bonusNutrition[category] = (appState.baby.bonusNutrition[category] || 0) + delta;
+      saveState();
+    }
+
+    function resetWeeklyBonusNutrition() {
+      appState.baby.bonusNutrition = {
+        'Veggies & Greens': 0,
+        'Fruits': 0,
+        'Proteins & Iron': 0,
+        'Grains & Healthy Fats': 0
+      };
+      saveState();
+      showToast('Reset weekly nutrition adjustments');
+    }
+
+    function renderNutritionBars() {
+      const scores = computeWeeklyNutritionScores();
+      const target = 10;
+      const container = document.getElementById('nutritionBarsContainer');
+
+      container.innerHTML = Object.entries(scores).map(([cat, val]) => {
+        const pct = Math.min(100, Math.round((val / target) * 100));
+        return `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-stone-800">${cat}</span>
+              <div class="flex items-center gap-1.5">
+                <span class="font-extrabold text-[#3D6B58]">${val} pts</span>
+                <button onclick="adjustBonusNutrition('${cat}', -1)" class="w-5 h-5 rounded bg-stone-100 text-stone-700 font-bold text-xs">−</button>
+                <button onclick="adjustBonusNutrition('${cat}', 1)" class="w-5 h-5 rounded bg-stone-100 text-stone-700 font-bold text-xs">+</button>
+              </div>
+            </div>
+            <div class="w-full h-2.5 bg-stone-100 rounded-full overflow-hidden">
+              <div class="h-full bg-[#3D6B58] rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getNowTimeHHMM() {
+      const now = new Date();
+      return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function formatTime12h(hhmm) {
+      if (!hhmm || !hhmm.includes(':')) return hhmm || '';
+      const [hStr, mStr] = hhmm.split(':');
+      let h = parseInt(hStr, 10);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12;
+      if (h === 0) h = 12;
+      return `${h}:${mStr} ${ampm}`;
+    }
+
+    function todayDateStr() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function logBottle(oz) {
+      const timeVal = document.getElementById('bottleTimeInput').value || getNowTimeHHMM();
+      appState.baby.bottles.unshift({
+        id: 'bot_' + Date.now(),
+        oz: Number(oz),
+        time: timeVal,
+        date: todayDateStr()
+      });
+      saveState();
+      showToast(`Logged ${oz} oz bottle at ${formatTime12h(timeVal)}`);
+    }
+
+    function logCustomBottle(e) {
+      e.preventDefault();
+      const input = document.getElementById('customBottleOz');
+      const oz = parseFloat(input.value);
+      if (!oz || oz <= 0) return;
+      input.value = '';
+      logBottle(oz);
+    }
+
+    function deleteBottle(id) {
+      appState.baby.bottles = appState.baby.bottles.filter(b => b.id !== id);
+      saveState();
+    }
+
+    function renderBottles() {
+      const today = todayDateStr();
+      const todaysBottles = (appState.baby.bottles || []).filter(b => b.date === today);
+      const totalOz = todaysBottles.reduce((sum, b) => sum + Number(b.oz || 0), 0);
+      document.getElementById('bottleTotalBadge').textContent = `${totalOz} oz today`;
+
+      const list = document.getElementById('bottleLogList');
+      if (!todaysBottles.length) {
+        list.innerHTML = `<p class="text-xs text-stone-400 italic">No bottles logged today yet.</p>`;
+        return;
+      }
+
+      list.innerHTML = todaysBottles.map(b => `
+        <div class="flex items-center justify-between bg-sky-50/60 border border-sky-100 rounded-xl px-3 py-1.5 text-xs">
+          <span class="font-extrabold text-sky-950">${b.oz} oz</span>
+          <span class="text-stone-600 font-semibold">${formatTime12h(b.time)}</span>
+          <button onclick="deleteBottle('${b.id}')" class="text-stone-400 hover:text-rose-600 font-bold">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function logTemperature(e) {
+      e.preventDefault();
+      const tempVal = parseFloat(document.getElementById('tempValueInput').value);
+      const timeVal = document.getElementById('tempTimeInput').value || getNowTimeHHMM();
+      if (!tempVal) return;
+
+      appState.baby.temps.unshift({
+        id: 'tmp_' + Date.now(),
+        temp: tempVal,
+        time: timeVal,
+        loggedAt: Date.now()
+      });
+
+      document.getElementById('tempValueInput').value = '';
+      saveState();
+      showToast(`Logged ${tempVal.toFixed(1)} °F`);
+    }
+
+    function deleteTemp(id) {
+      appState.baby.temps = appState.baby.temps.filter(t => t.id !== id);
+      saveState();
+    }
+
+    function renderTemperatures() {
+      const temps = appState.baby.temps || [];
+      const badge = document.getElementById('latestTempBadge');
+      const list = document.getElementById('tempLogList');
+
+      if (!temps.length) {
+        badge.textContent = 'No readings';
+        badge.className = 'px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 text-xs font-bold';
+        list.innerHTML = `<p class="text-xs text-stone-400 italic">No temperature readings logged.</p>`;
+        return;
+      }
+
+      const latest = temps[0];
+      const isFever = latest.temp >= 100.4;
+      badge.textContent = `${latest.temp.toFixed(1)} °F · ${formatTime12h(latest.time)}`;
+      badge.className = `px-2.5 py-1 rounded-full text-xs font-extrabold ${
+        isFever ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'
+      }`;
+
+      list.innerHTML = temps.map(t => `
+        <div class="flex items-center justify-between bg-stone-50 rounded-xl px-3 py-1.5 text-xs border border-stone-200/60">
+          <span class="font-extrabold ${t.temp >= 100.4 ? 'text-rose-700' : 'text-stone-900'}">${Number(t.temp).toFixed(1)} °F</span>
+          <span class="text-stone-500 font-semibold">${formatTime12h(t.time)}</span>
+          <button onclick="deleteTemp('${t.id}')" class="text-stone-400 hover:text-rose-600 font-bold">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function fillMedPreset(name, dose) {
+      document.getElementById('medNameInput').value = name;
+      document.getElementById('medDoseInput').value = dose;
+      document.getElementById('medTimeInput').value = getNowTimeHHMM();
+    }
+
+    function computeTimestampForTodayTime(hhmm) {
+      const now = new Date();
+      if (!hhmm || !hhmm.includes(':')) return now.getTime();
+      const [h, m] = hhmm.split(':').map(Number);
+      const candidate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0);
+      if (candidate.getTime() > now.getTime() + 5 * 60 * 1000) {
+        candidate.setDate(candidate.getDate() - 1);
+      }
+      return candidate.getTime();
+    }
+
+    function logMedication(e) {
+      e.preventDefault();
+      const name = document.getElementById('medNameInput').value.trim();
+      const dose = document.getElementById('medDoseInput').value.trim();
+      const timeVal = document.getElementById('medTimeInput').value || getNowTimeHHMM();
+      if (!name || !dose) return;
+
+      appState.baby.meds.unshift({
+        id: 'med_' + Date.now(),
+        name,
+        dose,
+        time: timeVal,
+        givenAt: computeTimestampForTodayTime(timeVal)
+      });
+
+      document.getElementById('medNameInput').value = '';
+      document.getElementById('medDoseInput').value = '';
+      saveState();
+      showToast(`Logged ${name} (${dose})`);
+    }
+
+    function deleteMed(id) {
+      appState.baby.meds = appState.baby.meds.filter(m => m.id !== id);
+      saveState();
+    }
+
+    function formatElapsedSince(ts) {
+      const diffMs = Math.max(0, Date.now() - Number(ts || Date.now()));
+      const totalMins = Math.floor(diffMs / 60000);
+      const hrs = Math.floor(totalMins / 60);
+      const mins = totalMins % 60;
+      if (hrs === 0) return `${mins}m ago`;
+      return `${hrs}h ${mins}m ago`;
+    }
+
+    function renderMedications() {
+      const meds = appState.baby.meds || [];
+      const badge = document.getElementById('lastMedTimerBadge');
+      const list = document.getElementById('medLogList');
+
+      if (!meds.length) {
+        badge.textContent = 'None logged';
+        list.innerHTML = `<p class="text-xs text-stone-400 italic">No medications logged yet.</p>`;
+        return;
+      }
+
+      const latest = meds[0];
+      badge.textContent = `${latest.name}: ${formatElapsedSince(latest.givenAt)}`;
+
+      list.innerHTML = meds.map(m => `
+        <div class="flex items-center justify-between bg-purple-50/60 border border-purple-100 rounded-xl px-3 py-1.5 text-xs gap-2">
+          <div class="min-w-0">
+            <span class="font-extrabold text-purple-950">${escapeHtml(m.name)}</span>
+            <span class="text-purple-800 font-semibold ml-1">${escapeHtml(m.dose)}</span>
+          </div>
+          <span class="text-[11px] font-bold text-stone-600 shrink-0">${formatTime12h(m.time)} (${formatElapsedSince(m.givenAt)})</span>
+          <button onclick="deleteMed('${m.id}')" class="text-stone-400 hover:text-rose-600 font-bold">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function addAvoidTag(e) {
+      e.preventDefault();
+      const input = document.getElementById('avoidTagInput');
+      const val = input.value.trim();
+      if (!val) return;
+      if (!appState.baby.avoidFoods.includes(val)) {
+        appState.baby.avoidFoods.push(val);
+      }
+      input.value = '';
+      saveState();
+    }
+
+    function removeAvoidTag(tag) {
+      appState.baby.avoidFoods = (appState.baby.avoidFoods || []).filter(t => t !== tag);
+      saveState();
+    }
+
+    function renderAvoidTags() {
+      const container = document.getElementById('avoidTagsList');
+      const tags = appState.baby.avoidFoods || [];
+      container.innerHTML = tags.map(t => `
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-900 text-xs font-bold">
+          ${escapeHtml(t)}
+          <button onclick="removeAvoidTag('${escapeHtml(t)}')" class="text-rose-500 hover:text-rose-800 ml-0.5">✕</button>
+        </span>
+      `).join('');
+    }
+
+    // ==================== BACKUP & RESTORE ====================
+    function copyBackupCode() {
+      const code = btoa(unescape(encodeURIComponent(JSON.stringify(appState))));
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(() => {
+          showToast('Copied offline backup code!');
+        }).catch(() => {
+          fallbackCopyText(code);
+        });
+      } else {
+        fallbackCopyText(code);
+      }
+    }
+
+    function fallbackCopyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Copied offline backup code!');
+    }
+
+    function importBackupCode() {
+      const raw = document.getElementById('importBackupTextarea').value.trim();
+      if (!raw) {
+        showToast('Paste a backup code first');
+        return;
+      }
+      try {
+        const jsonStr = decodeURIComponent(escape(atob(raw)));
+        const parsed = JSON.parse(jsonStr);
+        appState = normalizeLoadedState(parsed);
+        document.getElementById('importBackupTextarea').value = '';
+        closeModal('syncModal');
+        saveState();
+        showToast('Restored backup successfully!');
+      } catch (e) {
+        showToast('Invalid backup code');
+      }
+    }
+
+    // ==================== HELPERS & MASTER RENDER ====================
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function renderAll() {
+      renderWeekPlanner();
+      renderDaycare();
+      renderGroceries();
+      renderRecipes();
+      renderNutritionBars();
+      renderBottles();
+      renderTemperatures();
+      renderMedications();
+      renderAvoidTags();
+    }
+
+    // Initialize default time inputs & render app
+    document.addEventListener('DOMContentLoaded', () => {
+      const nowTime = getNowTimeHHMM();
+      if (document.getElementById('bottleTimeInput')) document.getElementById('bottleTimeInput').value = nowTime;
+      if (document.getElementById('tempTimeInput')) document.getElementById('tempTimeInput').value = nowTime;
+      if (document.getElementById('medTimeInput')) document.getElementById('medTimeInput').value = nowTime;
+      renderAll();
+      startLiveSyncLoop();
+
+      setInterval(() => {
+        if (!document.getElementById('tab-baby').classList.contains('hidden')) {
+          renderMedications();
+        }
+      }, 30000);
+    });
+  </script>
+</body>
+</html>
