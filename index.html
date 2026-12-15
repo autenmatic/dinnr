@@ -752,6 +752,9 @@
             if (!mergedSchedule[d].role) {
               mergedSchedule[d].role = mergedSchedule[d].isLeftover ? 'leftover' : 'cook';
             }
+            if (typeof mergedSchedule[d].customSide !== 'string') {
+              mergedSchedule[d].customSide = '';
+            }
           }
         });
       }
@@ -943,13 +946,13 @@
 
     function buildDefaultState() {
       const schedule = {
-        Monday: { role: 'cook', recipeId: 'rec_lasagna', locked: false, sideId: '' },
+        Monday: { role: 'cook', recipeId: 'rec_lasagna', locked: false, sideId: '', customSide: '' },
         Tuesday: { role: 'leftover', sourceDay: 'Monday' },
         Wednesday: { role: 'leftover', sourceDay: 'Monday' },
-        Thursday: { role: 'cook', recipeId: 'rec_tacos', locked: false, sideId: '' },
+        Thursday: { role: 'cook', recipeId: 'rec_tacos', locked: false, sideId: '', customSide: '' },
         Friday: { role: 'leftover', sourceDay: 'Thursday' },
-        Saturday: { role: 'cook', recipeId: 'rec_salmon', locked: false, sideId: '' },
-        Sunday: { role: 'cook', recipeId: 'rec_chili', locked: false, sideId: '' }
+        Saturday: { role: 'cook', recipeId: 'rec_salmon', locked: false, sideId: '', customSide: '' },
+        Sunday: { role: 'cook', recipeId: 'rec_chili', locked: false, sideId: '', customSide: '' }
       };
 
       return {
@@ -1275,7 +1278,8 @@
           role: 'cook',
           recipeId: picked ? picked.id : '',
           locked: false,
-          sideId: ''
+          sideId: '',
+          customSide: ''
         };
       }
 
@@ -1357,7 +1361,219 @@
     window.selectSideForDay = function(day, sideId) {
       if (!appState.schedule[day] || appState.schedule[day].role !== 'cook') return;
       appState.schedule[day].sideId = sideId || '';
+      if (sideId !== '__custom__') {
+        appState.schedule[day].customSide = '';
+      }
       saveState();
+    };
+
+    window.updateCustomSideForDay = function(day, customText) {
+      if (!appState.schedule[day] || appState.schedule[day].role !== 'cook') return;
+      appState.schedule[day].sideId = '__custom__';
+      appState.schedule[day].customSide = customText;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.error('Failed saving custom side:', e);
+      }
+      renderGroceriesTab();
+      pushStateToCloud();
+    };
+
+    // ==================== SMART SIDE PAIRING ENGINE ====================
+    const SMART_SIDE_CATALOG = [
+      {
+        id: 'smart_canned_green_beans',
+        title: 'Canned Green Beans (Simmered)',
+        effort: 'low',
+        matchTokens: ['lasagna', 'chili', 'meatloaf', 'casserole', 'roast', 'stew', 'beef', 'pork', 'turkey'],
+        avoidTokens: ['green bean', 'green beans'],
+        groceryItems: [{ qty: '1 can', name: 'Canned green beans', aisle: 'Pantry & Canned' }]
+      },
+      {
+        id: 'smart_bagged_caesar',
+        title: 'Bagged Caesar Salad',
+        effort: 'low',
+        matchTokens: ['lasagna', 'pasta', 'noodle', 'marinara', 'pizza', 'chicken', 'salmon'],
+        avoidTokens: ['caesar', 'romaine', 'lettuce'],
+        groceryItems: [{ qty: '1 bag', name: 'Bagged Caesar salad kit', aisle: 'Produce' }]
+      },
+      {
+        id: 'smart_garlic_bread',
+        title: 'Quick Garlic Toast',
+        effort: 'low',
+        matchTokens: ['lasagna', 'pasta', 'marinara', 'chili', 'soup', 'stew'],
+        avoidTokens: ['bread', 'toast', 'garlic bread', 'brioche'],
+        groceryItems: [{ qty: '1 loaf', name: 'Garlic bread / French loaf', aisle: 'Bakery & Frozen' }]
+      },
+      {
+        id: 'smart_steamed_peas',
+        title: 'Steamed Sweet Peas',
+        effort: 'low',
+        matchTokens: ['chicken', 'turkey', 'salmon', 'fish', 'pork', 'roast', 'pasta'],
+        avoidTokens: ['pea', 'peas'],
+        groceryItems: [{ qty: '1 bag', name: 'Frozen sweet peas', aisle: 'Bakery & Frozen' }]
+      },
+      {
+        id: 'smart_chips_salsa',
+        title: 'Tortilla Chips & Salsa',
+        effort: 'low',
+        matchTokens: ['taco', 'tacos', 'fajita', 'enchilada', 'burrito', 'quesadilla', 'salsa', 'mexican'],
+        avoidTokens: ['tortilla chips', 'salsa'],
+        groceryItems: [
+          { qty: '1 bag', name: 'Tortilla chips', aisle: 'Pantry & Canned' },
+          { qty: '1 jar', name: 'Salsa', aisle: 'Pantry & Canned' }
+        ]
+      },
+      {
+        id: 'smart_cilantro_lime_rice',
+        title: 'Cilantro-Lime Rice',
+        effort: 'medium',
+        matchTokens: ['taco', 'tacos', 'fajita', 'chicken', 'shrimp', 'salmon', 'bean', 'beans'],
+        avoidTokens: ['rice'],
+        groceryItems: [
+          { qty: '1 cup', name: 'Jasmine or long-grain rice', aisle: 'Pantry & Canned' },
+          { qty: '1', name: 'Fresh lime', aisle: 'Produce' }
+        ]
+      },
+      {
+        id: 'smart_roasted_broccoli',
+        title: 'Roasted Broccoli Florets',
+        effort: 'medium',
+        matchTokens: ['chicken', 'salmon', 'steak', 'pork', 'pasta', 'rice'],
+        avoidTokens: ['broccoli'],
+        groceryItems: [{ qty: '1 crown', name: 'Broccoli florets', aisle: 'Produce' }]
+      },
+      {
+        id: 'smart_roasted_potatoes',
+        title: 'Crispy Roasted Potatoes',
+        effort: 'medium',
+        matchTokens: ['salmon', 'fish', 'steak', 'chicken', 'pork', 'chop'],
+        avoidTokens: ['potato', 'potatoes', 'sweet potato'],
+        groceryItems: [{ qty: '1.5 lbs', name: 'Baby or Yukon gold potatoes', aisle: 'Produce' }]
+      },
+      {
+        id: 'smart_steamed_rice',
+        title: 'Steamed White or Brown Rice',
+        effort: 'low',
+        matchTokens: ['stir fry', 'teriyaki', 'soy', 'ginger', 'curry', 'chicken', 'shrimp', 'beef'],
+        avoidTokens: ['rice'],
+        groceryItems: [{ qty: '1 cup', name: 'Rice', aisle: 'Pantry & Canned' }]
+      },
+      {
+        id: 'smart_garden_salad',
+        title: 'Simple Mixed Greens Salad',
+        effort: 'low',
+        matchTokens: ['chili', 'soup', 'lasagna', 'meatloaf', 'burger', 'sandwich', 'pasta'],
+        avoidTokens: ['salad', 'lettuce', 'spinach', 'greens'],
+        groceryItems: [{ qty: '1 bag', name: 'Mixed greens', aisle: 'Produce' }]
+      }
+    ];
+
+    function estimateMainDishComplexity(mainRecipe) {
+      if (!mainRecipe) return 'medium';
+      const ingCount = (mainRecipe.ingredients || []).length;
+      const nights = Number(mainRecipe.nights) || 2;
+      const text = `${mainRecipe.title || ''} ${(mainRecipe.instructions || '')}`.toLowerCase();
+
+      let score = ingCount;
+      if (nights >= 3) score += 3;
+      if (/\b(lasagna|baked|layer|simmer|roast|marinate|braise|casserole)\b/.test(text)) score += 2;
+
+      if (score >= 8) return 'high';
+      if (score <= 5) return 'low';
+      return 'medium';
+    }
+
+    function getRankedSideOptionsForMain(mainRecipe) {
+      const savedSides = getSideRecipes(appState.recipes).map(s => ({
+        id: s.id,
+        title: `${s.title} (Saved Side)`,
+        isSavedRecipe: true,
+        recipeObj: s,
+        score: 50
+      }));
+
+      if (!mainRecipe) {
+        return [
+          ...savedSides,
+          ...SMART_SIDE_CATALOG.map((c, idx) => ({ ...c, score: 40 - idx }))
+        ];
+      }
+
+      const titleLower = (mainRecipe.title || '').toLowerCase();
+      const ingNames = (mainRecipe.ingredients || []).map(i => (i.name || '').toLowerCase());
+      const combinedText = `${titleLower} ${ingNames.join(' ')}`;
+      const complexity = estimateMainDishComplexity(mainRecipe);
+
+      const rankedSmart = SMART_SIDE_CATALOG
+        .filter(item => !item.avoidTokens.some(tok => combinedText.includes(tok)))
+        .map(item => {
+          let score = 10;
+
+          // Flavor & ingredient pairing match
+          const tokenHits = item.matchTokens.filter(tok => combinedText.includes(tok)).length;
+          score += tokenHits * 18;
+
+          // Effort rule: more involved main dish -> simpler / lower-effort side ranks higher
+          if (complexity === 'high') {
+            if (item.effort === 'low') score += 20;
+            else if (item.effort === 'medium') score += 5;
+          } else if (complexity === 'low') {
+            if (item.effort === 'medium') score += 14;
+            else if (item.effort === 'low') score += 10;
+          } else {
+            if (item.effort === 'low') score += 12;
+            else score += 8;
+          }
+
+          return { ...item, score };
+        })
+        .sort((a, b) => b.score - a.score);
+
+      return [...savedSides, ...rankedSmart];
+    }
+
+    function findSideOptionById(sideId, mainRecipe, customSideText = '') {
+      if (sideId === '__custom__') {
+        const trimmed = (customSideText || '').trim();
+        if (!trimmed) return null;
+        return {
+          id: '__custom__',
+          title: trimmed,
+          isCustom: true,
+          groceryItems: [{ qty: '', name: trimmed, aisle: guessAisle(trimmed) }]
+        };
+      }
+      if (!sideId) return null;
+      const saved = getSideRecipes(appState.recipes).find(r => r.id === sideId);
+      if (saved) {
+        return {
+          id: saved.id,
+          title: saved.title,
+          isSavedRecipe: true,
+          recipeObj: saved
+        };
+      }
+      const ranked = getRankedSideOptionsForMain(mainRecipe);
+      return ranked.find(o => o.id === sideId) || SMART_SIDE_CATALOG.find(c => c.id === sideId) || null;
+    }
+
+    window.suggestSideForDay = function(day) {
+      const slot = appState.schedule[day];
+      if (!slot || slot.role !== 'cook') return;
+
+      const mains = getMainRecipes(appState.recipes);
+      const mainRec = mains.find(r => r.id === slot.recipeId) || mains[0];
+      const ranked = getRankedSideOptionsForMain(mainRec);
+      if (!ranked.length) return;
+
+      const currentIdx = ranked.findIndex(o => o.id === slot.sideId);
+      const nextOption = ranked[(currentIdx + 1) % ranked.length];
+      slot.sideId = nextOption.id;
+      slot.customSide = '';
+      saveState();
+      showToast(`Paired with ${nextOption.title.replace(' (Saved Side)', '')}`);
     };
 
     window.shuffleUnlockedWeek = function() {
@@ -1461,6 +1677,9 @@
 
         // Cook Night Card
         const rec = appState.recipes.find(r => r.id === slot?.recipeId) || mains[0];
+        const rankedSides = getRankedSideOptionsForMain(rec);
+        const isCustomSide = slot?.sideId === '__custom__';
+        const selectedSide = findSideOptionById(slot?.sideId, rec, slot?.customSide || '');
         const nightsBadge = rec?.nights === 3
           ? '<span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-900 text-[10px] font-extrabold">Up to 3 nights</span>'
           : rec?.nights === 1
@@ -1473,15 +1692,34 @@
           return `<option value="${m.id}" ${selected}>${m.title}${otherDay}</option>`;
         }).join('');
 
-        const sidePickerHtml = sides.length ? `
-          <div class="pt-2 border-t border-stone-100 flex items-center gap-2">
-            <span class="text-[11px] font-bold text-stone-500 shrink-0">+ Side:</span>
-            <select onchange="selectSideForDay('${day}', this.value)" class="flex-1 bg-stone-50 border border-stone-200 rounded-lg px-2 py-1 text-xs font-semibold text-stone-700">
-              <option value="">None</option>
-              ${sides.map(s => `<option value="${s.id}" ${slot?.sideId === s.id ? 'selected' : ''}>${s.title}</option>`).join('')}
-            </select>
+        const sideOptionsHtml = rankedSides.map((s, idx) => {
+          const fitTag = idx === 0 ? ' ★ Best match' : '';
+          return `<option value="${s.id}" ${slot?.sideId === s.id ? 'selected' : ''}>${s.title}${fitTag}</option>`;
+        }).join('');
+
+        const customSideInputHtml = isCustomSide ? `
+          <div class="flex items-center gap-2">
+            <input type="text" value="${(slot?.customSide || '').replace(/"/g, '&quot;')}" oninput="updateCustomSideForDay('${day}', this.value)" placeholder="Type your side (e.g., Corn on the cob, Rolls)..." class="flex-1 bg-stone-50 border border-stone-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-stone-800 focus:outline-none focus:border-[#3D6B58]" />
+            ${(slot?.customSide || '').trim() ? `<button type="button" onclick="selectSideForDay('${day}', '')" class="px-2 py-1 rounded-lg bg-stone-100 text-stone-600 text-[11px] font-bold">Clear</button>` : ''}
           </div>
         ` : '';
+
+        const sidePickerHtml = `
+          <div class="pt-2 border-t border-stone-100 space-y-2">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-bold text-stone-500 shrink-0">Side:</span>
+              <select onchange="selectSideForDay('${day}', this.value)" class="flex-1 min-w-0 bg-stone-50 border border-stone-200 rounded-lg px-2 py-1 text-xs font-semibold text-stone-700">
+                <option value="">None</option>
+                ${sideOptionsHtml}
+                <option value="__custom__" ${isCustomSide ? 'selected' : ''}>✍️ Type custom side...</option>
+              </select>
+              <button type="button" onclick="suggestSideForDay('${day}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[#3D6B58] text-[11px] font-extrabold shrink-0 active:scale-95">
+                ${selectedSide ? '↻ Side' : '✨ Suggest Side'}
+              </button>
+            </div>
+            ${customSideInputHtml}
+          </div>
+        `;
 
         return `
           <div class="bg-white border border-stone-200/90 rounded-2xl p-4 shadow-xs space-y-2.5">
@@ -1856,13 +2094,23 @@
         }
 
         if (slot.sideId) {
-          const sideRec = appState.recipes.find(r => r.id === slot.sideId);
-          if (sideRec) {
-            (sideRec.ingredients || []).forEach(ing => {
+          const mainRec = appState.recipes.find(r => r.id === slot.recipeId);
+          const sideOpt = findSideOptionById(slot.sideId, mainRec, slot.customSide || '');
+          if (sideOpt?.isSavedRecipe && sideOpt.recipeObj) {
+            (sideOpt.recipeObj.ingredients || []).forEach(ing => {
               const aisle = AISLES.includes(ing.aisle) ? ing.aisle : guessAisle(ing.name);
               itemsByAisle[aisle].push({
                 key: `side_${ing.name.toLowerCase()}_${ing.qty}`,
                 label: ing.qty ? `${ing.qty} ${ing.name}` : ing.name,
+                source: `${day.slice(0, 3)} Side`
+              });
+            });
+          } else if (sideOpt?.groceryItems?.length) {
+            sideOpt.groceryItems.forEach(gItem => {
+              const aisle = AISLES.includes(gItem.aisle) ? gItem.aisle : guessAisle(gItem.name);
+              itemsByAisle[aisle].push({
+                key: `smart_side_${sideOpt.id}_${day}_${gItem.name.toLowerCase()}`,
+                label: gItem.qty ? `${gItem.qty} ${gItem.name}` : gItem.name,
                 source: `${day.slice(0, 3)} Side`
               });
             });
